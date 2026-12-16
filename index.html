@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Вокальный тренажёр</title>
+<style>
+:root{--bg:#0f1216;--panel:#161a20;--panel2:#1d222a;--line:#2a313b;--text:#e6e9ee;--mut:#8b95a3;--acc:#4fd1c5;--acc2:#7aa2ff;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:#3b4552;background:#232933}
+button.pri{background:var(--acc);color:#062421;border-color:var(--acc);font-weight:600}
+button.pri:hover{filter:brightness(1.08)}
+button.sm{padding:3px 9px;font-size:13px}
+select,input[type=text],input[type=number],textarea{background:#0f1318;border:1px solid var(--line);border-radius:7px;padding:6px 8px}
+input[type=range]{accent-color:var(--acc)}
+input[type=checkbox]{accent-color:var(--acc)}
+header{display:flex;align-items:center;gap:18px;padding:9px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;flex-wrap:wrap}
+.brand{font-weight:700;font-size:16px;white-space:nowrap}
+.mic{display:flex;align-items:center;gap:8px}
+.lvl{width:70px;height:6px;background:#0b0e12;border-radius:3px;overflow:hidden}
+.lvl i{display:block;height:100%;width:0;background:var(--acc);transition:width .05s}
+.tuner{display:flex;align-items:center;gap:10px;min-width:250px}
+.tuner .nt{font-size:20px;font-weight:700;width:64px;text-align:right;font-variant-numeric:tabular-nums}
+.meter{position:relative;width:150px;height:18px;background:#0b0e12;border-radius:9px;border:1px solid var(--line)}
+.meter .zone{position:absolute;top:0;bottom:0;background:rgba(74,222,128,.18)}
+.meter .mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:#3b4552}
+.meter .ndl{position:absolute;top:2px;bottom:2px;width:4px;margin-left:-2px;border-radius:2px;background:var(--mut);left:50%;transition:left .06s}
+.tuner .ct{width:48px;color:var(--mut);font-variant-numeric:tabular-nums}
+.sp{flex:1}
+.vsum{color:var(--mut);white-space:nowrap}
+.timer{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.timer b{font-size:17px;font-variant-numeric:tabular-nums}
+.gbar{width:90px;height:6px;background:#0b0e12;border-radius:3px;overflow:hidden}
+.gbar i{display:block;height:100%;background:var(--acc2);width:0}
+.app{display:grid;grid-template-columns:240px 1fr;min-height:calc(100vh - 56px)}
+nav{background:var(--panel);border-right:1px solid var(--line);padding:10px}
+nav button{display:flex;gap:9px;align-items:center;width:100%;text-align:left;background:none;border:1px solid transparent;margin-bottom:3px;padding:8px 10px}
+nav button.on{background:var(--panel2);border-color:var(--line);color:#fff}
+nav .ic{width:22px;text-align:center}
+nav .hint{color:var(--mut);font-size:12px;padding:12px 6px;border-top:1px solid var(--line);margin-top:10px}
+main{padding:18px 24px 40px;max-width:1150px;width:100%}
+h1{font-size:22px;margin:0 0 4px}
+h3{margin:0 0 8px;font-size:15px}
+.desc{color:var(--mut);margin:0 0 14px;max-width:820px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end;margin-bottom:12px}
+.fld{display:flex;flex-direction:column;gap:3px}
+.fld>span{font-size:12px;color:var(--mut)}
+.chk{display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.status{min-height:30px;font-size:17px;padding:2px 0}
+.status.go{color:var(--acc);font-weight:700;font-size:21px}
+.status.bad{color:var(--bad)}
+.stagewrap{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#stage{display:block;width:100%;height:330px}
+#result{margin-top:12px}
+.res{border-radius:10px;padding:12px 14px;border:1px solid var(--line);background:var(--panel)}
+.res b.big{font-size:18px}
+.res.ok{border-color:rgba(74,222,128,.5)} .res.ok b.big{color:var(--ok)}
+.res.warn{border-color:rgba(251,191,36,.5)} .res.warn b.big{color:var(--warn)}
+.res.bad{border-color:rgba(248,113,113,.5)} .res.bad b.big{color:var(--bad)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.tile{background:var(--panel2);border-radius:8px;padding:8px 10px}
+.tile span{display:block;color:var(--mut);font-size:12px}
+.tile b{font-size:18px;font-variant-numeric:tabular-nums}
+.mut{color:var(--mut)}
+.ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+#hist{margin-top:12px;color:var(--mut);font-size:13px}
+#hist div{padding:2px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;margin-bottom:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.box .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.bignote{font-size:34px;font-weight:700}
+.cards{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.card{min-width:150px;text-align:left;padding:10px 14px}
+.card.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.card small{display:block;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:4px 9px;font-variant-numeric:tabular-nums}
+.chip.ok{border-color:var(--ok)} .chip.bad{border-color:var(--bad)}
+.chip b{color:var(--acc2)}
+.answers{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.answers button.ok{background:rgba(74,222,128,.2);border-color:var(--ok)}
+.answers button.bad{background:rgba(248,113,113,.2);border-color:var(--bad)}
+.ivgrid{display:flex;flex-wrap:wrap;gap:6px 14px;margin:2px 0 10px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:500;font-size:12px}
+tr.best td{background:rgba(79,209,197,.08)}
+.note{background:rgba(122,162,255,.08);border:1px solid rgba(122,162,255,.3);border-radius:8px;padding:7px 11px;color:#c8d6ff;font-size:13px;margin-bottom:10px;max-width:820px}
+canvas.kb{width:100%;height:120px;display:block}
+textarea{width:100%;min-height:54px}
+@media (max-width:800px){.app{grid-template-columns:1fr}nav{display:flex;flex-wrap:wrap;gap:4px}nav button{width:auto}nav .hint{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">🎤 Вокальный тренажёр</div>
+  <div class="mic">
+    <button id="micBtn" class="sm">🎙 Включить микрофон</button>
+    <div class="lvl" title="Уровень сигнала"><i id="lvl"></i></div>
+  </div>
+  <div class="tuner" title="Текущая высота голоса">
+    <div class="nt" id="tNote">—</div>
+    <div class="meter"><div class="zone" id="tZone"></div><div class="mid"></div><div class="ndl" id="tNdl"></div></div>
+    <div class="ct" id="tCents"></div>
+  </div>
+  <div class="sp"></div>
+  <div class="vsum" id="vsum"></div>
+  <div class="timer">
+    <span>⏱</span><b id="tm">00:00</b>
+    <div class="gbar" title="Прогресс к цели"><i id="gbar"></i></div>
+    <span class="mut" id="goalTxt"></span>
+    <button class="sm" id="pauseBtn" title="Пауза таймера">⏸</button>
+  </div>
+</header>
+<div class="app">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+
+<script>
+'use strict';
+/* ========================= utils ========================= */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const mod=(a,n)=>((a%n)+n)%n;
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const randInt=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+function median(a){if(!a.length)return NaN;const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2}
+function pct(a,p){const b=[...a].sort((x,y)=>x-y);return b[clamp(Math.round(p*(b.length-1)),0,b.length-1)]}
+const m2f=m=>440*Math.pow(2,(m-69)/12);
+const f2m=f=>69+12*Math.log2(f/440);
+const wrapC=c=>mod(c+600,1200)-600;
+const fmtC=c=>(c>0?'+':'')+Math.round(c)+'¢';
+const fmtT=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(x).padStart(2,'0')};
+
+/* ========================= music theory ========================= */
+const NN=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const SOL=['до','до♯','ре','ре♯','ми','фа','фа♯','соль','соль♯','ля','ля♯','си'];
+const nn=m=>{m=Math.round(m);return NN[mod(m,12)]+(Math.floor(m/12)-1)};
+const sol=m=>SOL[mod(Math.round(m),12)];
+const NNF=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+const FLATK={maj:[1,3,5,8,10],min:[0,2,3,5,7,10]};
+const nnK=(m,tonic,mode)=>{m=Math.round(m);return ((FLATK[mode]||[]).includes(mod(tonic,12))?NNF:NN)[mod(m,12)]+(Math.floor(m/12)-1)};
+const nfull=m=>`${nn(m)} <span class="mut">(${sol(m)})</span>`;
+function parseNote(s){
+  const r=/^\s*([A-Ga-g])\s*([#♯b♭]?)\s*(-?\d)\s*$/.exec(s||'');
+  if(!r)return null;
+  const base={c:0,d:2,e:4,f:5,g:7,a:9,b:11}[r[1].toLowerCase()];
+  const acc=(r[2]==='#'||r[2]==='♯')?1:r[2]?-1:0;
+  return (parseInt(r[3],10)+1)*12+base+acc;
+}
+const KEY_MAJ=['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const KEY_MIN=['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
+const keyName=(pc,mode)=>mode==='min'?KEY_MIN[mod(pc,12)]+'m':KEY_MAJ[mod(pc,12)];
+const MAJOR=[0,2,4,5,7,9,11],MINOR=[0,2,3,5,7,8,10];
+const d2m=(tonic,idx,sc)=>tonic+12*Math.floor(idx/7)+sc[mod(idx,7)];
+const IV=[
+  {s:1,k:'m2',n:'малая секунда'},{s:2,k:'M2',n:'большая секунда'},{s:3,k:'m3',n:'малая терция'},
+  {s:4,k:'M3',n:'большая терция'},{s:5,k:'P4',n:'чистая кварта'},{s:6,k:'TT',n:'тритон'},
+  {s:7,k:'P5',n:'чистая квинта'},{s:8,k:'m6',n:'малая секста'},{s:9,k:'M6',n:'большая секста'},
+  {s:10,k:'m7',n:'малая септима'},{s:11,k:'M7',n:'большая септима'},{s:12,k:'P8',n:'октава'}];
+const ivName=s=>(IV.find(i=>i.s===s)||{n:s+' пт'}).n;
+const CHORDS=[
+  {k:'maj',n:'Мажор',iv:[0,4,7]},{k:'min',n:'Минор',iv:[0,3,7]},
+  {k:'dim',n:'Уменьшённый',iv:[0,3,6]},{k:'aug',n:'Увеличенный',iv:[0,4,8]},
+  {k:'7',n:'Доминантсепт (7)',iv:[0,4,7,10]},{k:'maj7',n:'Большой мажорный септ (maj7)',iv:[0,4,7,11]},
+  {k:'m7',n:'Малый минорный септ (m7)',iv:[0,3,7,10]}];
+
+/* ========================= settings ========================= */
+const VOICES={
+  bass:{n:'Бас',lo:40,hi:64,clo:43,chi:60,home:48},
+  baritone:{n:'Баритон',lo:45,hi:69,clo:48,chi:65,home:53},
+  tenor:{n:'Тенор',lo:48,hi:72,clo:52,chi:69,home:57}};
+const DEF={voice:'baritone',home:53,custom:null,spread:'5',instrument:'piano',octUp:false,volume:0.7,tol:30,octFree:false,gate:0.01,echo:false,goal:15};
+let S={...DEF};
+try{Object.assign(S,JSON.parse(localStorage.getItem('vt-settings')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('vt-settings',JSON.stringify(S))}catch(e){}};
+function range(){
+  if(S.voice==='custom'&&S.custom){
+    const {lo,hi}=S.custom,mid=Math.round((lo+hi)/2);
+    return {n:'Свой',lo,hi,clo:Math.min(lo+2,mid),chi:Math.max(hi-2,mid),home:mid};
+  }
+  return VOICES[S.voice]||VOICES.baritone;
+}
+function pool(){
+  const r=range();let lo=r.clo,hi=r.chi;
+  if(S.spread!=='all'){const sp=Number(S.spread);lo=Math.max(lo,S.home-sp);hi=Math.min(hi,S.home+sp)}
+  if(lo>hi){lo=hi=clamp(S.home,r.lo,r.hi)}
+  const a=[];for(let m=lo;m<=hi;m++)a.push(m);return a;
+}
+function pickNote(avoid){let m;const p=pool();for(let i=0;i<8;i++){m=rnd(p);if(m!==avoid)break}return m}
+
+/* ========================= audio out ========================= */
+const A={ctx:null,master:null,waves:{},voices:new Set()};
+function ac(){
+  if(!A.ctx){
+    const C=window.AudioContext||window.webkitAudioContext;
+    A.ctx=new C({latencyHint:'interactive'});
+    const comp=A.ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;
+    A.master=A.ctx.createGain();A.master.gain.value=S.volume;
+    A.master.connect(comp).connect(A.ctx.destination);
+  }
+  if(A.ctx.state==='suspended')A.ctx.resume();
+  return A.ctx;
+}
+const now=()=>ac().currentTime;
+const PARTIALS={piano:[1,.55,.33,.22,.14,.09,.06,.04],organ:[1,.7,.45,.32,.2,.12,.08,.05],soft:[1,.22,.07,.02]};
+function wave(kind){
+  if(!A.waves[kind]){
+    const p=PARTIALS[kind]||PARTIALS.piano,re=new Float32Array(p.length+1),im=new Float32Array(p.length+1);
+    p.forEach((a,i)=>im[i+1]=a);A.waves[kind]=A.ctx.createPeriodicWave(re,im);
+  }
+  return A.waves[kind];
+}
+function tone(midi,{at,dur=1,kind,gain=1}={}){
+  const ctx=ac(),t=Math.max(at??ctx.currentTime,ctx.currentTime);
+  kind=kind||S.instrument;
+  const m=midi+(S.octUp?12:0),f=m2f(m);
+  const o=ctx.createOscillator();o.setPeriodicWave(wave(kind));o.frequency.value=f;
+  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=Math.min(9000,f*9);
+  const g=ctx.createGain();g.gain.value=0;
+  const pk=0.2*gain;
+  g.gain.setValueAtTime(0,t);
+  if(kind==='piano'){g.gain.linearRampToValueAtTime(pk,t+0.01);g.gain.setTargetAtTime(pk*0.35,t+0.01,0.4)}
+  else{g.gain.linearRampToValueAtTime(pk*0.75,t+0.07)}
+  o.connect(lp).connect(g).connect(A.master);o.start(t);
+  if(isFinite(dur)){g.gain.setTargetAtTime(0,t+dur,0.07);o.stop(t+dur+0.7)}
+  const v={stop(when){
+    const tt=Math.max(when??ctx.currentTime,ctx.currentTime);
+    try{g.gain.cancelScheduledValues(tt);g.gain.setTargetAtTime(0,tt,0.06);o.stop(tt+0.5)}catch(e){}
+    A.voices.delete(v);
+  }};
+  A.voices.add(v);o.onended=()=>A.voices.delete(v);
+  ping();return v;
+}
+function chord(midis,opt={}){const g=(opt.gain||1)/Math.sqrt(midis.length);return midis.map(m=>tone(m,{...opt,gain:g}))}
+function click(at,accent=false){
+  const ctx=ac(),o=ctx.createOscillator(),g=ctx.createGain();
+  o.frequency.value=accent?1700:1150;g.gain.value=0;
+  g.gain.setValueAtTime(0.0001,at);g.gain.exponentialRampToValueAtTime(0.22,at+0.002);g.gain.exponentialRampToValueAtTime(0.0001,at+0.05);
+  o.connect(g).connect(A.master);o.start(at);o.stop(at+0.08);
+}
+function stopAll(){[...A.voices].forEach(v=>v.stop())}
+
+/* ========================= mic + pitch detection (YIN) ========================= */
+const M={on:false,log:[],raw:[],cur:null,level:0};
+function yin(buf,sr,d){
+  const maxTau=Math.min(Math.floor(sr/55),buf.length>>1),minTau=Math.floor(sr/1000);
+  const W=buf.length-maxTau;
+  for(let tau=1;tau<=maxTau;tau++){let s=0;for(let i=0;i<W;i++){const x=buf[i]-buf[i+tau];s+=x*x}d[tau]=s}
+  d[0]=1;let run=0;
+  for(let tau=1;tau<=maxTau;tau++){run+=d[tau];d[tau]=run?d[tau]*tau/run:1}
+  let tau=-1;
+  for(let t=minTau;t<=maxTau;t++){if(d[t]<0.15){while(t+1<=maxTau&&d[t+1]<d[t])t++;tau=t;break}}
+  if(tau<0){ // fallback: global minimum if reasonably clear
+    let best=minTau;for(let t=minTau;t<=maxTau;t++)if(d[t]<d[best])best=t;
+    if(d[best]<0.3)tau=best;else return null;
+  }
+  const x0=d[tau-1],x1=d[tau],x2=tau+1<=maxTau?d[tau+1]:x1,den=x0+x2-2*x1;
+  const sh=den?clamp((x0-x2)/(2*den),-1,1):0;
+  return {f:sr/(tau+sh),p:1-x1};
+}
+async function micOn(){
+  if(M.on)return true;
+  const ctx=ac();
+  try{
+    M.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:S.echo,noiseSuppression:false,autoGainControl:false}});
+  }catch(e){
+    setStatus('Нет доступа к микрофону: '+e.message+'. Открой страницу через http://localhost или разреши доступ в браузере.','bad');
+    return false;
+  }
+  M.src=ctx.createMediaStreamSource(M.stream);
+  M.an=ctx.createAnalyser();M.an.fftSize=2048;M.src.connect(M.an);
+  M.buf=new Float32Array(M.an.fftSize);M.d=new Float32Array(M.an.fftSize);
+  M.on=true;M.timer=setInterval(micTick,25);micUI();return true;
+}
+function micOff(){
+  if(!M.on)return;clearInterval(M.timer);M.stream.getTracks().forEach(t=>t.stop());
+  try{M.src.disconnect()}catch(e){}M.on=false;M.cur=null;micUI();tunerUI(null);
+}
+function micTick(){
+  const ctx=A.ctx;M.an.getFloatTimeDomainData(M.buf);
+  let s=0;for(let i=0;i<M.buf.length;i++)s+=M.buf[i]*M.buf[i];
+  const rms=Math.sqrt(s/M.buf.length);M.level=rms;
+  let midi=null;
+  if(rms>S.gate){const r=yin(M.buf,ctx.sampleRate,M.d);if(r&&r.f>55&&r.f<1100)midi=f2m(r.f)}
+  M.raw.push(midi);if(M.raw.length>3)M.raw.shift();
+  let sm=null;
+  if(midi!=null){const v=M.raw.filter(x=>x!=null);sm=v.length===3?median(v):midi}
+  const smp={t:ctx.currentTime-0.025,midi:sm,rms};
+  M.log.push(smp);M.cur=smp;
+  if(M.log.length>9000)M.log.splice(0,1500);
+  if(sm!=null)ping();
+  tunerUI(smp);
+}
+const samplesIn=(t0,t1)=>M.log.filter(s=>s.t>=t0&&s.t<=t1);
+
+/* ========================= header UI ========================= */
+function micUI(){$('#micBtn').textContent=M.on?'🎙 Микрофон вкл':'🎙 Включить микрофон';$('#micBtn').classList.toggle('pri',M.on)}
+$('#micBtn').onclick=()=>M.on?micOff():micOn();
+function tunerUI(s){
+  $('#lvl').style.width=s?Math.min(100,s.rms*600)+'%':'0';
+  const z=Math.min(50,S.tol)/50*50;$('#tZone').style.left=(50-z)+'%';$('#tZone').style.width=(2*z)+'%';
+  if(!s||s.midi==null){$('#tNote').textContent='—';$('#tCents').textContent='';$('#tNdl').style.background='var(--mut)';$('#tNdl').style.left='50%';return}
+  const r=Math.round(s.midi),c=(s.midi-r)*100;
+  $('#tNote').textContent=nn(r);$('#tCents').textContent=fmtC(c);
+  $('#tNdl').style.left=(50+c)+'%';
+  $('#tNdl').style.background=Math.abs(c)<=S.tol?'var(--ok)':Math.abs(c)<=2*S.tol?'var(--warn)':'var(--bad)';
+}
+function hdr(){$('#vsum').innerHTML=`${range().n} · опорная нота <b>${nn(S.home)}</b>`;$('#goalTxt').textContent='/ '+S.goal+' мин';renderTimer()}
+
+/* ========================= practice timer & stats ========================= */
+const P={total:0,by:{},last:0,paused:false,started:false,goalHit:false,stats:{},hist:{}};
+function ping(){P.last=performance.now();P.started=true}
+setInterval(()=>{
+  if(P.paused||!P.started||document.visibilityState!=='visible')return;
+  if(performance.now()-P.last>45000)return; // idle > 45 s — не считаем
+  P.total++;P.by[PAGE]=(P.by[PAGE]||0)+1;renderTimer();
+  if(!P.goalHit&&P.total>=S.goal*60){P.goalHit=true;setStatus(`🎉 Цель ${S.goal} мин на сегодня выполнена!`,'go')}
+},1000);
+function renderTimer(){
+  $('#tm').textContent=fmtT(P.total);
+  $('#gbar').style.width=Math.min(100,P.total/(S.goal*60)*100)+'%';
+  $('#pauseBtn').textContent=P.paused?'▶':'⏸';
+  $('#tm').style.opacity=P.paused?.5:1;
+}
+$('#pauseBtn').onclick=()=>{P.paused=!P.paused;renderTimer()};
+function logAttempt(ex,{hit,err,text}){
+  const s=P.stats[ex]??={n:0,hit:0,errs:[]};s.n++;if(hit)s.hit++;
+  if(err!=null&&isFinite(err))s.errs.push(Math.abs(err));
+  (P.hist[ex]??=[]).unshift({t:new Date(),hit,text});renderHistory();
+}
+function renderHistory(){
+  const el=$('#hist');if(!el)return;
+  const h=(P.hist[PAGE]||[]).slice(0,8),s=P.stats[PAGE];
+  if(!h.length){el.innerHTML='';return}
+  el.innerHTML=`<div><b>За сессию:</b> ${s.hit}/${s.n} (${Math.round(s.hit/s.n*100)}%)${s.errs.length?` · средняя ошибка ${Math.round(avg(s.errs))}¢`:''}</div>`+
+    h.map(x=>`<div><span class="${x.hit?'ok':'bad'}">${x.hit?'✓':'✗'}</span> ${x.t.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} — ${x.text}</div>`).join('');
+}
+
+/* ========================= pitch view (canvas) ========================= */
+const view={cv:null,targets:[],win:null,follow:6,lo:45,hi:65,
+  attach(cv){this.cv=cv;this.targets=[];this.win=null;const r=range();this.setRange(r.lo-1,r.hi+1)},
+  setRange(lo,hi){if(hi-lo<12){const c=(lo+hi)/2;lo=c-6;hi=c+6}this.lo=Math.floor(lo);this.hi=Math.ceil(hi)},
+  fit(ms,pad=4){this.setRange(Math.min(...ms)-pad,Math.max(...ms)+pad)},
+  colorAt(s){
+    for(const tg of this.targets){
+      if(tg.given||s.t<tg.t0||s.t>tg.t1)continue;
+      if(tg.hidden)return '#cfd6e0';
+      let c=(s.midi-tg.midi)*100;if(tg.octFree)c=wrapC(c);const a=Math.abs(c);
+      return a<=S.tol?'#4ade80':a<=2*S.tol?'#fbbf24':'#f87171';
+    }
+    return '#cfd6e0';
+  },
+  draw(){
+    const cv=this.cv;if(!cv||!cv.isConnected)return;
+    const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+    const L=50,tNow=A.ctx?A.ctx.currentTime:0;
+    let t0,t1;if(this.win)[t0,t1]=this.win;else{t1=tNow+0.4;t0=t1-this.follow}
+    const lo=this.lo-0.5,hi=this.hi+0.5;
+    const X=t=>L+(t-t0)/(t1-t0)*(W-L-6),Y=m=>H-6-(m-lo)/(hi-lo)*(H-12);
+    const lane=(H-12)/(hi-lo);
+    g.font='11px system-ui,sans-serif';
+    for(let m=this.lo;m<=this.hi;m++){
+      const black=[1,3,6,8,10].includes(mod(m,12)),y0=Y(m+0.5),y1=Y(m-0.5);
+      g.fillStyle=black?'#12161b':'#191e25';g.fillRect(L,y0,W-L,y1-y0);
+      if(mod(m,12)===0){g.fillStyle='#2c343f';g.fillRect(L,y1-1,W-L,1)}
+      if(m===S.home){g.fillStyle='rgba(122,162,255,.07)';g.fillRect(L,y0,W-L,y1-y0)}
+      if(!black||lane>=12){
+        g.fillStyle=m===S.home?'#7aa2ff':black?'#5c6673':'#9aa4b2';
+        g.fillText(nn(m),6,Y(m)+4);
+      }
+    }
+    g.save();g.beginPath();g.rect(L,0,W-L,H);g.clip();
+    const tol=S.tol/100;
+    for(const tg of this.targets){
+      if(tg.hidden)continue;
+      const x0=X(tg.t0),x1=X(tg.t1);if(x1<L||x0>W)continue;
+      const col=tg.given?'160,170,185':tg.res==='ok'?'74,222,128':tg.res==='bad'?'248,113,113':'79,209,197';
+      g.fillStyle=`rgba(${col},.16)`;g.fillRect(x0,Y(tg.midi+tol),x1-x0,Y(tg.midi-tol)-Y(tg.midi+tol));
+      g.strokeStyle=`rgba(${col},.85)`;g.lineWidth=2;g.beginPath();g.moveTo(x0,Y(tg.midi));g.lineTo(x1,Y(tg.midi));g.stroke();
+      if(tg.label){g.fillStyle=`rgb(${col})`;g.fillText(tg.label,x0+3,Y(tg.midi)-Math.max(7,lane*0.5))}
+    }
+    g.lineWidth=2.6;g.lineCap='round';let prev=null;
+    for(const s of M.log){
+      if(s.t<t0||s.t>t1||s.midi==null){prev=null;continue}
+      const x=X(s.t),y=Y(s.midi);
+      if(prev&&s.t-prev.t<0.1){g.strokeStyle=this.colorAt(s);g.beginPath();g.moveTo(prev.x,prev.y);g.lineTo(x,y);g.stroke()}
+      prev={x,y,t:s.t};
+    }
+    if(A.ctx&&tNow>=t0&&tNow<=t1){g.fillStyle='rgba(255,255,255,.3)';g.fillRect(X(tNow),0,1,H)}
+    g.restore();
+    if(!M.on){g.fillStyle='#8b95a3';g.font='13px system-ui,sans-serif';g.fillText('Микрофон выключен — он включится при старте упражнения',L+12,20)}
+  }};
+(function loop(){view.draw();requestAnimationFrame(loop)})();
+
+/* ========================= run control & analysis ========================= */
+let RUN=0;class Abort extends Error{}
+function newRun(){RUN++;stopAll();ac();return RUN}
+function cancelRun(){RUN++;stopAll();setStatus('')}
+async function until(t,tok){
+  for(;;){if(tok!==RUN)throw new Abort();const d=t-A.ctx.currentTime;if(d<=0)return;await new Promise(r=>setTimeout(r,Math.min(d*1000,40)))}
+}
+const sleep=(s,tok)=>until(A.ctx.currentTime+s,tok);
+const guard=fn=>async(...a)=>{try{await fn(...a)}catch(e){if(!(e instanceof Abort)){console.error(e);setStatus('Ошибка: '+e.message,'bad')}}};
+function setStatus(t,cls=''){const el=$('#status');if(!el)return;el.innerHTML=t;el.className='status '+cls}
+function showResult(html){const el=$('#result');if(el)el.innerHTML=html}
+
+function analyze(t0,t1,target,{octFree=S.octFree,onset=0.3}={}){
+  const all=samplesIn(t0,t1),i0=all.findIndex(s=>s.midi!=null);
+  if(i0<0)return {none:true};
+  let smp=all.filter(s=>s.t>=all[i0].t+onset);
+  if(smp.filter(s=>s.midi!=null).length<4)smp=all.slice(i0);
+  const v=smp.filter(s=>s.midi!=null);
+  if(v.length<3)return {none:true};
+  const errs=v.map(s=>{const c=(s.midi-target)*100;return octFree?wrapC(c):c});
+  const med=median(errs),mean=avg(errs);
+  const ts=v.map(s=>s.t),tm=avg(ts);
+  let num=0,den=0;ts.forEach((t,i)=>{num+=(t-tm)*(errs[i]-mean);den+=(t-tm)**2});
+  const slope=den?num/den:0;
+  const sd=Math.sqrt(avg(errs.map((e,i)=>(e-mean-slope*(ts[i]-tm))**2)));
+  const within=errs.filter(e=>Math.abs(e)<=S.tol).length/errs.length;
+  let streak=0,cur=0,pt=null;
+  v.forEach((s,i)=>{if(Math.abs(errs[i])<=S.tol){if(pt!=null&&s.t-pt<0.12)cur+=s.t-pt;else cur=0;pt=s.t;streak=Math.max(streak,cur)}else{pt=null;cur=0}});
+  return {med,mean,sd,slope,within,streak,voiced:v.length/smp.length,dur:ts[ts.length-1]-ts[0],sung:target+med/100};
+}
+function verdict(r,target,octFree=S.octFree){
+  if(r.none)return {cls:'bad',hit:false,text:'Голос не услышан',short:'не услышан',tip:'Проверь микрофон (уровень в шапке) или пой громче / ближе.'};
+  const a=Math.abs(r.med),dir=r.med>0?'выше':'ниже';
+  if(a<=S.tol)return {cls:'ok',hit:true,text:`Точно! ${fmtC(r.med)}`,short:`точно (${fmtC(r.med)})`};
+  if(!octFree&&Math.abs(a-1200)<=Math.max(60,S.tol*2))return {cls:'warn',hit:false,text:`Нота верная, но на октаву ${dir}`,short:`октава ${dir}`,tip:'Включи «засчитывать в любой октаве» в настройках, если это нормально для тебя.'};
+  if(a<=2*S.tol)return {cls:'warn',hit:false,text:`Почти: ${dir} на ${Math.round(a)}¢`,short:`${dir} на ${Math.round(a)}¢`};
+  const semis=Math.round(r.med/100);
+  return {cls:'bad',hit:false,text:octFree?`Мимо: ${dir} на ${Math.round(a)}¢`:`Мимо: прозвучало ~${nn(r.sung)} вместо ${nn(target)}`,
+    short:octFree?`${dir} на ${Math.round(a)}¢`:`${nn(r.sung)} вместо ${nn(target)}`,tip:semis?`Это ${Math.abs(semis)} полутон(а) ${dir}.`:''};
+}
+const resBox=(v,detail='')=>`<div class="res ${v.cls}"><b class="big">${v.text}</b>${v.tip?`<div class="mut">${v.tip}</div>`:''}${detail}</div>`;
+
+async function singCapture(sec,label,tok){
+  const r=range();view.setRange(r.lo-3,r.hi+3);view.targets=[];
+  const t0=now()+0.05,te=t0+sec;view.win=[t0-0.3,te+0.3];
+  while(now()<te){setStatus(`${label} — ${Math.ceil(te-now())} с`,'go');await sleep(0.2,tok)}
+  setStatus('');
+  return samplesIn(t0,te).filter(s=>s.midi!=null&&s.rms>S.gate*1.5).map(s=>s.midi);
+}
+
+/* ========================= page helpers ========================= */
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sel=(k,opts,val,num=false)=>`<select data-k="${k}" ${num?'data-num':''}>${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(val)?'selected':''}>${l}</option>`).join('')}</select>`;
+const fld=(label,inner)=>`<label class="fld"><span>${label}</span>${inner}</label>`;
+const chk=(k,label,on)=>`<label class="chk"><input type="checkbox" data-k="${k}" ${on?'checked':''}> ${label}</label>`;
+const rng=(k,min,max,step,val)=>`<input type="range" data-k="${k}" data-num min="${min}" max="${max}" step="${step}" value="${val}">`;
+function bind(o,on){
+  $$('#main [data-k]').forEach(el=>{
+    const ev=(el.type==='range'||el.type==='text'||el.tagName==='TEXTAREA')?'input':'change';
+    el.addEventListener(ev,()=>{const k=el.dataset.k;let v=el.type==='checkbox'?el.checked:el.value;if('num' in el.dataset)v=Number(v);o[k]=v;on&&on(k,v,el)});
+  });
+}
+function shell(main,{title,desc,controls='',actions='',stage=true,pre='',extra=''}){
+  main.innerHTML=`<h1>${title}</h1><p class="desc">${desc}</p>${pre}<div class="controls">${controls}</div><div class="actions">${actions}</div><div id="status" class="status"></div>${stage?'<div class="stagewrap"><canvas id="stage"></canvas></div>':''}<div id="result"></div>${extra}<div id="hist"></div>`;
+}
+const HEADPHONES='<div class="note">🎧 Здесь эталон звучит одновременно с твоим голосом — надень наушники, иначе микрофон услышит динамики и оценка будет неверной.</div>';
+
+/* ========================= page: setup ========================= */
+function renderSetup(main){
+  const r=range();
+  const cards=Object.entries(VOICES).map(([k,v])=>`<button class="card ${S.voice===k?'on':''}" data-voice="${k}"><b>${v.n}</b><small>${nn(v.lo)}–${nn(v.hi)} · комфорт ${nn(v.clo)}–${nn(v.chi)}</small></button>`).join('')+
+    (S.custom?`<button class="card ${S.voice==='custom'?'on':''}" data-voice="custom"><b>Свой (замер)</b><small>${nn(S.custom.lo)}–${nn(S.custom.hi)}</small></button>`:'');
+  main.innerHTML=`<h1>🎚 Голос и настройки</h1>
+  <p class="desc">Выбери тип голоса и напой удобную ноту — все упражнения строятся вокруг неё и не выходят за комфортный диапазон. Свой точный диапазон можно замерить на странице «Диапазон и тональность».</p>
+  <div class="cards">${cards}</div>
+  <div class="grid2">
+    <div class="box"><h3>Опорная (комфортная) нота</h3>
+      <div class="bignote" id="homeNote"></div>
+      <div class="row"><button id="hDn">−</button><button id="hPlay">▶ Послушать</button><button id="hUp">+</button><button class="pri" data-primary id="hSing">🎤 Напеть (3 с)</button></div>
+      <p class="mut">Спой ровно и без усилия ноту, на которой тебе удобнее всего — как будто спокойно тянешь «а-а-а». Тренажёр округлит её до ближайшей ноты.</p>
+      ${fld('Разброс нот в упражнениях',sel('spread',[['3','±3 полутона от опорной'],['5','±5 полутонов'],['7','±7 полутонов'],['all','весь комфортный диапазон']],S.spread))}
+    </div>
+    <div class="box"><h3>Звук и оценка</h3>
+      <div class="row">${fld('Тембр эталона',sel('instrument',[['piano','Фортепиано'],['organ','Орган'],['soft','Мягкий синус']],S.instrument))}
+      ${fld('Допуск попадания',sel('tol',[[15,'±15¢ (строго)'],[25,'±25¢'],[30,'±30¢'],[40,'±40¢'],[50,'±50¢ (мягко)']],S.tol,true))}
+      ${fld('Цель на сессию',sel('goal',[[5,'5 мин'],[10,'10 мин'],[15,'15 мин'],[20,'20 мин'],[30,'30 мин'],[45,'45 мин']],S.goal,true))}</div>
+      <div class="row">${fld('Громкость',rng('volume',0,1,0.05,S.volume))}${fld('Чувствительность микрофона (порог)',rng('gate',0.002,0.05,0.001,S.gate))}</div>
+      <div class="row">${chk('octFree','Засчитывать ноту в любой октаве',S.octFree)}</div>
+      <div class="row">${chk('octUp','Эталон на октаву выше (если динамики ноутбука не тянут бас)',S.octUp)}</div>
+      <div class="row">${chk('echo','Эхоподавление микрофона (если поёшь без наушников)',S.echo)}</div>
+    </div>
+  </div>
+  <div id="status" class="status"></div>
+  <div class="stagewrap"><canvas id="stage"></canvas></div>
+  <p class="mut">Проверка микрофона: включи микрофон и спой — линия должна быть ровной, без скачков на октаву. Если линия рвётся — уменьши порог чувствительности; если ловит шум — увеличь.</p>`;
+  const upd=()=>{$('#homeNote').innerHTML=nfull(S.home);hdr()};upd();
+  $$('[data-voice]').forEach(b=>b.onclick=()=>{S.voice=b.dataset.voice;S.home=range().home;save();go('setup')});
+  $('#hDn').onclick=()=>{S.home=Math.max(r.lo,S.home-1);save();upd();tone(S.home,{dur:1})};
+  $('#hUp').onclick=()=>{S.home=Math.min(r.hi,S.home+1);save();upd();tone(S.home,{dur:1})};
+  $('#hPlay').onclick=()=>tone(S.home,{dur:1.5});
+  $('#hSing').onclick=guard(async()=>{await calibrateHome();upd()});
+  bind(S,k=>{
+    save();
+    if(k==='volume'&&A.master)A.master.gain.value=S.volume;
+    if(k==='echo'&&M.on){micOff();micOn()}
+    hdr();
+  });
+}
+async function calibrateHome(){
+  const tok=newRun();if(!await micOn())return;
+  const ms=await singCapture(3,'🎤 Тяни удобную ноту',tok);
+  if(ms.length<8){setStatus('Не удалось услышать голос — попробуй громче или ближе к микрофону.','bad');return}
+  const r=range();S.home=clamp(Math.round(median(ms)),r.lo,r.hi);save();hdr();
+  setStatus(`Опорная нота: ${nfull(S.home)}`);tone(S.home,{dur:1.2});
+}
+
+/* ========================= page: match ========================= */
+const OM={ref:1.5,ans:3,show:true,auto:false};
+function renderMatch(main){
+  shell(main,{title:'🎯 Попадание в ноту',
+    desc:'Тренажёр играет ноту — сразу повтори её голосом. Первые ~0.3 с атаки не учитываются, оценивается средняя высота. Space — новая нота, Esc — стоп.',
+    controls:fld('Звучит',sel('ref',[[1,'1 с'],[1.5,'1.5 с'],[2.5,'2.5 с']],OM.ref,true))+fld('Время на ответ',sel('ans',[[2,'2 с'],[3,'3 с'],[4,'4 с'],[6,'6 с']],OM.ans,true))+chk('show','Показывать название ноты',OM.show)+chk('auto','Автоматически следующая',OM.auto),
+    actions:'<button class="pri" data-primary id="go">🎤 Новая нота</button><button id="again">↺ Эту же ещё раз</button><button id="hear">▶ Сыграть ноту</button><button id="stop">■ Стоп</button>'});
+  bind(OM);
+  let last=null;
+  const run=guard(async same=>{
+    const tok=newRun();if(!await micOn())return;
+    const target=same&&last!=null?last:pickNote(last);last=target;
+    view.fit([target],6);
+    const t=now()+0.15,tr=t+OM.ref,ts=tr+0.2,te=ts+OM.ans;
+    view.win=[t-0.2,te+0.3];
+    const sing={t0:ts,t1:te,midi:target,hidden:!OM.show,label:OM.show?'пой':''};
+    view.targets=[{t0:t,t1:tr,midi:target,given:true,label:OM.show?nn(target):'?'},sing];
+    showResult('');tone(target,{at:t,dur:OM.ref});
+    setStatus(OM.show?`Слушай: ${nfull(target)}`:'Слушай…');
+    await until(tr,tok);setStatus('🎤 Пой!','go');
+    await until(te+0.05,tok);
+    const r=analyze(ts,te,target),v=verdict(r,target);
+    Object.assign(sing,{hidden:false,res:v.hit?'ok':'bad',label:nn(target)});
+    setStatus('');
+    showResult(resBox(v,`<div class="mut" style="margin-top:4px">Цель: ${nfull(target)}${r.none?'':` · плавание ±${Math.round(r.sd)}¢ · в зоне ${Math.round(r.within*100)}% времени`}</div>`));
+    logAttempt('match',{hit:v.hit,err:r.none?null:r.med,text:`${nn(target)}: ${v.short}`});
+    if(OM.auto){await sleep(1.8,tok);run(false)}
+  });
+  $('#go').onclick=()=>run(false);$('#again').onclick=()=>run(true);
+  $('#hear').onclick=()=>{if(last!=null)tone(last,{dur:1.5})};$('#stop').onclick=cancelRun;
+}
+
+/* ========================= page: hold ========================= */
+const OH={dur:6,mode:'alone',show:true};
+function renderHold(main){
+  shell(main,{title:'〰️ Удержание ноты',
+    desc:'Тяни ноту ровно, без «плавания». Режим «сам»: нота прозвучит и затихнет — дальше держишь её по памяти. Режим «вместе»: нота звучит всё время, ты тянешь в унисон. Оцениваются точность, плавание (σ) и дрейф (куда уходит нота за время удержания).',
+    pre:OH.mode==='drone'?HEADPHONES:'',
+    controls:fld('Режим',sel('mode',[['alone','Нота звучит → держу сам'],['drone','Нота звучит всё время']],OH.mode))+fld('Длительность',sel('dur',[[4,'4 с'],[6,'6 с'],[8,'8 с'],[12,'12 с'],[16,'16 с'],[20,'20 с']],OH.dur,true))+chk('show','Показывать ноту',OH.show),
+    actions:'<button class="pri" data-primary id="go">🎤 Новая нота</button><button id="again">↺ Эту же ещё раз</button><button id="stop">■ Стоп</button>'});
+  bind(OH,k=>{if(k==='mode')go('hold')});
+  let last=null;
+  const run=guard(async same=>{
+    const tok=newRun();if(!await micOn())return;
+    const target=same&&last!=null?last:pickNote(last);last=target;
+    view.fit([target],5);
+    const t=now()+0.15;let ts,drone=null;
+    if(OH.mode==='alone'){tone(target,{at:t,dur:1.5});ts=t+1.7}
+    else{drone=tone(target,{at:t,dur:Infinity,kind:'organ',gain:0.8});ts=t+1.2}
+    const te=ts+OH.dur;view.win=[t-0.2,te+0.3];
+    const sing={t0:ts,t1:te,midi:target,hidden:!OH.show,label:OH.show?'держи':''};
+    view.targets=[{t0:t,t1:OH.mode==='alone'?t+1.5:te,midi:target,given:true,label:OH.show?nn(target):'?'},sing];
+    showResult('');setStatus(OH.show?`Слушай: ${nfull(target)}`:'Слушай…');
+    await until(ts,tok);
+    while(now()<te){setStatus(`🎤 Держи ровно… ${Math.ceil(te-now())} с`,'go');await sleep(0.2,tok)}
+    if(drone)drone.stop();
+    const r=analyze(ts,te,target,{onset:0.4}),v=verdict(r,target);
+    Object.assign(sing,{hidden:false,label:nn(target)});
+    setStatus('');
+    if(r.none){showResult(resBox(v));sing.res='bad';logAttempt('hold',{hit:false,text:`${nn(target)}: не услышан`});return}
+    const drift=r.slope*r.dur,hit=Math.abs(r.med)<=S.tol&&r.within>=0.7;
+    const score=Math.round(r.within*100*Math.min(1,r.voiced/0.85));
+    sing.res=hit?'ok':'bad';
+    const tips=[];
+    if(Math.abs(drift)>S.tol)tips.push(`Нота уплывает ${drift>0?'вверх':'вниз'} на ~${Math.round(Math.abs(drift))}¢ за время удержания — ${drift<0?'обычно это проседание опоры дыхания к концу выдоха':'часто это зажим и «дожим» горлом'}.`);
+    if(r.sd>25)tips.push(`Заметное плавание (σ=${Math.round(r.sd)}¢). Попробуй тише и на более мягкой атаке; если это вибрато — сделай его ровнее.`);
+    if(r.voiced<0.85)tips.push('Голос прерывался — распредели дыхание на всю длительность.');
+    if(!tips.length&&hit)tips.push('Отлично — ровно и точно. Попробуй увеличить длительность или режим «держу сам».');
+    const vv={cls:hit?'ok':score>=50?'warn':'bad',text:`Оценка ${score}/100 · ${v.short}`};
+    showResult(resBox(vv,`<div class="tiles">
+      <div class="tile"><span>Точность (медиана)</span><b>${fmtC(r.med)}</b></div>
+      <div class="tile"><span>Плавание (σ)</span><b>±${Math.round(r.sd)}¢</b></div>
+      <div class="tile"><span>Дрейф за ${r.dur.toFixed(1)} с</span><b>${fmtC(drift)}</b></div>
+      <div class="tile"><span>В зоне ±${S.tol}¢</span><b>${Math.round(r.within*100)}%</b></div>
+      <div class="tile"><span>Самый длинный ровный отрезок</span><b>${r.streak.toFixed(1)} с</b></div>
+      <div class="tile"><span>Звучание без разрывов</span><b>${Math.round(Math.min(1,r.voiced)*100)}%</b></div>
+    </div><div style="margin-top:8px">${tips.join('<br>')}</div>`));
+    logAttempt('hold',{hit,err:r.med,text:`${nn(target)} ${OH.dur} с: ${score}/100, σ ${Math.round(r.sd)}¢`});
+  });
+  $('#go').onclick=()=>run(false);$('#again').onclick=()=>run(true);$('#stop').onclick=cancelRun;
+}
+
+/* ========================= page: ear ========================= */
+const OE={type:'iv',mode:'guess',dir:'asc',ivs:[3,4,5,7,12],chords:['maj','min']};
+function renderEar(main){
+  const isIv=OE.type==='iv',sing=isIv&&OE.mode==='sing';
+  const boxes=isIv?IV.map(i=>`<label class="chk"><input type="checkbox" class="ivc" value="${i.s}" ${OE.ivs.includes(i.s)?'checked':''}> ${i.n}</label>`).join('')
+    :CHORDS.map(c=>`<label class="chk"><input type="checkbox" class="ivc" value="${c.k}" ${OE.chords.includes(c.k)?'checked':''}> ${c.n}</label>`).join('');
+  shell(main,{title:'👂 Слух: интервалы и аккорды',
+    desc:sing?'Прозвучит нижняя (или верхняя) нота — спой от неё названный интервал. Хороший способ «услышать» интервал изнутри.':'Прозвучат две ноты или аккорд — определи на слух, что это. После ответа можно переслушать.',
+    controls:fld('Что тренируем',sel('type',[['iv','Интервалы'],['ch','Аккорды']],OE.type))+
+      (isIv?fld('Режим',sel('mode',[['guess','Угадать на слух'],['sing','Спеть интервал']],OE.mode)):'')+
+      fld('Как играть',sel('dir',[['asc','Снизу вверх'],['desc','Сверху вниз'],['harm','Одновременно']],OE.dir))+
+      `<div style="flex-basis:100%"></div><div class="ivgrid">${boxes}</div>`,
+    actions:`<button class="pri" data-primary id="go">${sing?'🎤 Новое задание':'▶ Новое задание'}</button><button id="rep">🔁 Послушать ещё</button><button id="stop">■ Стоп</button>`,
+    extra:'<div class="answers" id="answers"></div>'});
+  $('#answers').remove();$('#status').insertAdjacentHTML('beforebegin','<div class="answers" id="answers"></div>');
+  bind(OE,k=>{if(k==='type'||k==='mode')go('ear')});
+  $$('.ivc').forEach(c=>c.onchange=()=>{
+    const v=$$('.ivc').filter(x=>x.checked).map(x=>isIv?Number(x.value):x.value);
+    if(!v.length){c.checked=true;return}
+    if(isIv)OE.ivs=v;else OE.chords=v;
+  });
+  let q=null;
+  const notesOf=q=>q.kind==='iv'?[q.root,q.root+q.s]:CHORDS.find(c=>c.k===q.k).iv.map(i=>q.root+i);
+  const play=q=>{
+    const ns=notesOf(q),t=now()+0.05;let end;
+    if(q.dir==='harm'){chord(ns,{at:t,dur:1.8});end=t+1.8}
+    else{const seq=q.dir==='desc'?[...ns].reverse():ns;const step=q.kind==='iv'?0.85:0.5;
+      seq.forEach((m,i)=>tone(m,{at:t+i*step,dur:q.kind==='iv'?1:step*0.95}));end=t+seq.length*step;
+      if(q.kind==='ch'){chord(ns,{at:end,dur:1.5});end+=1.5}}
+    view.fit(ns,4);view.win=[t-0.2,Math.max(end+0.3,t+4)];
+    view.targets=q.answered?ns.map((m,i)=>{const st=q.dir==='harm'||q.kind==='ch'?t:t+(q.dir==='desc'?ns.length-1-i:i)*0.85;return {t0:st,t1:end,midi:m,given:true,label:nn(m)}}):[];
+  };
+  const answer=(key,btn)=>{
+    if(!q||q.answered)return;q.answered=true;
+    const ok=key===q.key;btn.classList.add(ok?'ok':'bad');
+    $$('#answers button').forEach(b=>{if(b.dataset.key===String(q.key))b.classList.add('ok')});
+    const name=q.kind==='iv'?ivName(q.s):CHORDS.find(c=>c.k===q.k).n;
+    const ns=notesOf(q).map(nn).join(' – ');
+    setStatus(ok?`<span class="ok">✓ Верно: ${name}</span> <span class="mut">(${ns})</span>`:`<span class="bad">✗ Это ${name}</span> <span class="mut">(${ns})</span>`);
+    logAttempt('ear',{hit:ok,text:`${name}${ok?'':' (ответ: '+(q.kind==='iv'?ivName(Number(key)):CHORDS.find(c=>c.k===key).n)+')'}`});
+    view.targets=[];play(q);
+  };
+  const newGuess=()=>{
+    newRun();showResult('');
+    const root=clamp(S.home+randInt(-5,2),range().lo,range().hi);
+    q=isIv?{kind:'iv',s:rnd(OE.ivs),root,dir:OE.dir}:{kind:'ch',k:rnd(OE.chords),root,dir:OE.dir};
+    q.key=isIv?q.s:q.k;
+    const opts=isIv?IV.filter(i=>OE.ivs.includes(i.s)).map(i=>[i.s,i.n]):CHORDS.filter(c=>OE.chords.includes(c.k)).map(c=>[c.k,c.n]);
+    $('#answers').innerHTML=opts.map(([k,n])=>`<button data-key="${k}">${n}</button>`).join('');
+    $$('#answers button').forEach(b=>b.onclick=()=>answer(isIv?Number(b.dataset.key):b.dataset.key,b));
+    setStatus('Что это?');play(q);
+  };
+  const runSing=guard(async()=>{
+    const tok=newRun();if(!await micOn())return;
+    $('#answers').innerHTML='';
+    const s=rnd(OE.ivs),down=OE.dir==='desc',target=pickNote(),root=down?target+s:target-s;
+    q={kind:'iv',s,root,target,dir:OE.dir,sing:true};
+    view.fit([root,target],4);
+    const t=now()+0.1,ts=t+1.6,te=ts+3;
+    view.win=[t-0.2,te+0.3];
+    const sg={t0:ts,t1:te,midi:target,hidden:true,octFree:S.octFree};
+    view.targets=[{t0:t,t1:t+1.3,midi:root,given:true,label:nn(root)},sg];
+    tone(root,{at:t,dur:1.3});
+    setStatus(`Нота ${nfull(root)} — спой <b>${ivName(s)}</b> ${down?'вниз ↓':'вверх ↑'}`);
+    await until(ts,tok);setStatus(`🎤 Пой ${ivName(s)} ${down?'вниз':'вверх'}!`,'go');
+    await until(te+0.05,tok);
+    const r=analyze(ts,te,target),v=verdict(r,target);
+    Object.assign(sg,{hidden:false,res:v.hit?'ok':'bad',label:nn(target)});
+    setStatus('');
+    showResult(resBox(v,`<div class="mut" style="margin-top:4px">${ivName(s)} ${down?'вниз':'вверх'} от ${nn(root)} = ${nfull(target)}. Сейчас прозвучит правильный ответ.</div>`));
+    logAttempt('ear',{hit:v.hit,err:r.none?null:r.med,text:`спеть ${ivName(s)} ${down?'↓':'↑'} от ${nn(root)}: ${v.short}`});
+    await sleep(0.3,tok);tone(root,{dur:0.8});tone(target,{at:now()+0.8,dur:1.2});
+  });
+  $('#go').onclick=()=>sing?runSing():newGuess();
+  $('#rep').onclick=()=>{if(!q)return;if(q.sing){tone(q.root,{dur:1.2})}else play(q)};
+  $('#stop').onclick=cancelRun;
+}
+
+/* ========================= melodies ========================= */
+const PRESETS=[
+  {n:'Поступенно вверх 1–5',t:'1 2 3 4 5:2'},
+  {n:'Поступенно вниз 5–1',t:'5 4 3 2 1:2'},
+  {n:'Вверх и вниз 1–5–1',t:'1 2 3 4 5 4 3 2 1:2'},
+  {n:'Трезвучие',t:'1 3 5 3 1:2'},
+  {n:'Арпеджио с октавой',t:'1 3 5 8 5 3 1:2'},
+  {n:'Опевание тоники',t:'1 2 1 -7 1:2'},
+  {n:'Квартовый затакт',t:'-5 1 2 3 2 1:2'},
+  {n:'Скачок на сексту',t:'-5 3 2 1:2'},
+  {n:'Минорный ход',t:'1 2 3 4 5 3 1:2',mode:'min'},
+  {n:'Минорное трезвучие',t:'1 3 5 3 1:2',mode:'min'},
+  {n:'«Ода к радости» (начало)',t:'3 3 4 5 5 4 3 2 1 1 2 3 3:1.5 2:0.5 2:2',mode:'maj'},
+  {n:'«Twinkle, twinkle» (начало)',t:'1 1 5 5 6 6 5:2',mode:'maj'},
+  {n:'«В лесу родилась ёлочка» (начало)',t:'5 3 3 5 3 3 5 4 3 2 1:2',mode:'maj'}];
+const degLabel=i=>{const n=mod(i,7)+1,o=Math.floor(i/7);return (o<0?'↓':o>0?'↑':'')+n};
+function parseMelody(text,tonic,mode){
+  const sc=mode==='min'?MINOR:MAJOR,out=[];
+  for(const tok of text.trim().split(/[\s,]+/).filter(Boolean)){
+    const [body,d]=tok.split(':');const beats=d?parseFloat(d):1;
+    if(!(beats>0))throw new Error(`Неверная длительность: «${tok}»`);
+    if(body==='_'){out.push({midi:null,beats,deg:'пауза'});continue}
+    const n=parseNote(body);if(n!=null){out.push({midi:n,beats,deg:''});continue}
+    const r=/^([#♯b♭]?)(-?)(\d{1,2})$/.exec(body);
+    if(!r||r[3]==='0')throw new Error(`Не понял «${tok}». Примеры: 1 2 3 5:2, b3, -5, C3, F#3, _ (пауза)`);
+    let idx=parseInt(r[3],10)-1;if(r[2])idx-=7;
+    const acc=r[1]==='#'||r[1]==='♯'?1:r[1]?-1:0;
+    out.push({midi:d2m(tonic,idx,sc)+acc,beats,deg:body});
+  }
+  if(!out.some(n=>n.midi!=null))throw new Error('В мелодии нет ни одной ноты');
+  return out;
+}
+function genRandom(tonic,sc,len){
+  const r=range(),ok=i=>{const m=d2m(tonic,i,sc);return m>=r.clo&&m<=r.chi};
+  let allowed=[];for(let i=-7;i<=9;i++)if(ok(i))allowed.push(i);
+  if(!allowed.length)allowed=[0];
+  const starts=[0,2,4].filter(i=>allowed.includes(i));
+  let idx=starts.length?rnd(starts):rnd(allowed);const out=[idx];
+  const steps=[-1,-1,1,1,-2,2,-1,1,0,-3,3,2,-2,4,-4];
+  for(let k=1;k<len;k++){
+    let n=null;
+    for(let i=0;i<25;i++){const c=idx+rnd(steps);if(allowed.includes(c)&&!(c===idx&&out.length>1&&out[out.length-2]===idx)){n=c;break}}
+    if(n==null)n=idx;out.push(n);idx=n;
+  }
+  if(len>=4&&Math.random()<0.7){
+    const prev=out[len-2],near=[0,7,-7].filter(x=>allowed.includes(x)&&Math.abs(x-prev)<=2);
+    if(near.length)out[len-1]=near[0];
+  }
+  return out.map((i,k)=>({midi:d2m(tonic,i,sc),beats:k===len-1?2:1,deg:degLabel(i)}));
+}
+const OMel={src:'random',preset:0,custom:'1 2 3 5:2 3 1:2',mode:'maj',len:4,bpm:80,tonic:'home',show:true,metro:true,guide:0.5};
+let MEL=null;
+function makeMelody(){
+  const r=range();
+  const tonic=OMel.tonic==='home'?S.home:rnd(pool());
+  let mode=OMel.mode,notes;
+  if(OMel.src==='random')notes=genRandom(tonic,mode==='min'?MINOR:MAJOR,OMel.len);
+  else{const p=PRESETS[OMel.preset];if(OMel.src==='preset'&&p.mode)mode=p.mode;notes=parseMelody(OMel.src==='preset'?p.t:OMel.custom,tonic,mode)}
+  const ms=notes.filter(n=>n.midi!=null).map(n=>n.midi),lo=Math.min(...ms),hi=Math.max(...ms);
+  let sh=0;if(hi>r.hi&&lo-12>=r.lo)sh=-12;else if(lo<r.lo&&hi+12<=r.hi)sh=12;
+  if(sh)notes.forEach(n=>{if(n.midi!=null)n.midi+=sh});
+  MEL={tonic,mode,notes,res:null};
+}
+
+function renderMelody(main,kind){
+  const echo=kind==='echo';
+  shell(main,{title:echo?'🔁 Повтори мелодию':'🎶 Пой вместе с мелодией',
+    desc:echo?'Прослушай короткую мелодию, после двух щелчков спой её в том же ритме. Попадание оценивается по каждой ноте (небольшое опоздание прощается).'
+      :'После счёта «раз-два-три-четыре» мелодия играет, а ты поёшь вместе с ней, глядя на «дорожку» нот. Громкость подсказки можно убавить до нуля — тогда поёшь только по картинке и метроному.',
+    pre:echo?'':HEADPHONES,
+    controls:fld('Мелодия',sel('src',[['random','Случайная'],['preset','Заготовка'],['custom','Своя']],OMel.src))+
+      (OMel.src==='preset'?fld('Заготовка',sel('preset',PRESETS.map((p,i)=>[i,p.n]),OMel.preset,true)):'')+
+      (OMel.src==='random'?fld('Длина',sel('len',[3,4,5,6,8].map(n=>[n,n+' нот']),OMel.len,true)):'')+
+      ((OMel.src==='preset'&&PRESETS[OMel.preset].mode)?'':fld('Лад',sel('mode',[['maj','мажор'],['min','минор']],OMel.mode)))+
+      fld('Тоника',sel('tonic',[['home','опорная нота'],['rand','случайная']],OMel.tonic))+
+      fld(`Темп: <b id="bpmv">${OMel.bpm}</b> BPM`,rng('bpm',50,140,5,OMel.bpm))+
+      (echo?'':fld('Громкость подсказки',rng('guide',0,1,0.05,OMel.guide)))+
+      chk('show','Показывать ноты',OMel.show)+chk('metro','Метроном при пении',OMel.metro)+
+      (OMel.src==='custom'?`<div style="flex-basis:100%">${fld('Своя мелодия: ступени лада (1–7, 8 = октава, -5 = на октаву ниже, b3/#4) или ноты (C3 F#3 Bb2); «:2» — длительность в долях, «_» — пауза',`<textarea data-k="custom">${esc(OMel.custom)}</textarea>`)}</div>`:''),
+    actions:`<button id="new">🎲 Новая мелодия</button><button id="listen">▶ Послушать</button><button class="pri" data-primary id="go">🎤 ${echo?'Слушать и повторить':'Петь вместе'}</button><button id="stop">■ Стоп</button>`,
+    extra:''});
+  $('.actions').insertAdjacentHTML('beforebegin','<div class="chips" id="chips"></div>');
+  const chips=()=>{
+    if(!MEL){$('#chips').innerHTML='';return}
+    $('#chips').innerHTML=`<span class="mut" style="align-self:center">${keyName(MEL.tonic,MEL.mode)} ${MEL.mode==='min'?'минор':'мажор'}:</span>`+
+      MEL.notes.map((n,i)=>{const r=MEL.res&&MEL.res[i];return `<span class="chip ${r?r.hit?'ok':'bad':''}">${n.deg?`<b>${esc(n.deg)}</b> `:''}${n.midi!=null&&(OMel.show||MEL.res)?nnK(n.midi,MEL.tonic,MEL.mode):n.midi==null?'':'?'}${n.beats!==1?` <span class="mut">×${n.beats}</span>`:''}${r&&!r.hit&&r.sung!=null?` <span class="bad">→${nnK(r.sung,MEL.tonic,MEL.mode)}</span>`:''}</span>`}).join('');
+  };
+  const regen=()=>{try{makeMelody();setStatus('')}catch(e){MEL=null;setStatus(e.message,'bad')}chips()};
+  bind(OMel,k=>{
+    if(['src','preset'].includes(k)){regen();go(kind);return}
+    if(k==='bpm')$('#bpmv').textContent=OMel.bpm;
+    if(['len','mode','tonic','custom'].includes(k))regen();
+    if(k==='show')chips();
+  });
+  if(!MEL)regen();else chips();
+  const run=guard(async mode=>{
+    if(!MEL)return;
+    const tok=newRun();
+    if(mode!=='listen'&&!await micOn())return;
+    if(tok!==RUN)return;
+    MEL.res=null;chips();showResult('');
+    const beat=60/OMel.bpm,notes=MEL.notes,total=notes.reduce((a,n)=>a+n.beats,0);
+    view.fit(notes.filter(n=>n.midi!=null).map(n=>n.midi),3);
+    const t=now()+0.25;
+    const lay=(t0,{given=false,gain=1,hidden=false})=>{let b=0;const T=[];
+      notes.forEach((n,i)=>{const st=t0+b*beat,d=n.beats*beat;
+        if(n.midi!=null){if(gain>0)tone(n.midi,{at:st,dur:d*0.92,gain});T.push({t0:st,t1:st+d,midi:n.midi,given,hidden,i,label:(given&&OMel.show)?nnK(n.midi,MEL.tonic,MEL.mode):''})}
+        b+=n.beats});return T};
+    if(mode==='listen'){
+      const T=lay(t,{given:true});view.targets=T;view.win=[t-0.2,t+total*beat+0.4];
+      setStatus('Слушай…');await until(t+total*beat,tok);setStatus('');return;
+    }
+    let sing,ts;
+    if(echo){
+      const ref=lay(t,{given:true});const c1=t+total*beat+beat;
+      click(c1,true);click(c1+beat);ts=c1+2*beat;
+      sing=lay(ts,{gain:0,hidden:!OMel.show});view.targets=[...ref,...sing];
+    }else{
+      for(let i=0;i<4;i++)click(t+i*beat,i===0);ts=t+4*beat;
+      sing=lay(ts,{gain:OMel.guide,hidden:!OMel.show});view.targets=sing;
+    }
+    const te=ts+total*beat;
+    if(OMel.metro)for(let b=0;b<Math.ceil(total);b++)click(ts+b*beat,b===0);
+    view.win=[t-0.2,te+0.4];
+    if(echo){setStatus('Слушай…');await until(ts-2*beat,tok)}
+    const cnt=echo?2:4;
+    for(let i=0;i<cnt;i++){setStatus(`Приготовься… ${i+1}`,'go');await until(ts-(cnt-1-i)*beat,tok)}
+    setStatus('🎤 Пой!','go');await until(te+0.4,tok);setStatus('');
+    // оценка: подбираем общий сдвиг по времени (реакция/латентность)
+    const score=(w,off)=>{
+      const d=w.t1-w.t0,a=w.t0+off+Math.min(0.12,d*0.25),b=w.t1+off-Math.min(0.08,d*0.15);
+      const s=samplesIn(a,b),v=s.filter(x=>x.midi!=null);
+      if(v.length<2||v.length/Math.max(1,s.length)<0.35)return {hit:false,miss:true};
+      let e=v.map(x=>(x.midi-w.midi)*100);if(S.octFree)e=e.map(wrapC);
+      const m=median(e);return {hit:Math.abs(m)<=Math.max(S.tol*1.7,45),err:m,sung:w.midi+m/100};
+    };
+    let best=null;
+    for(let off=-0.15;off<=0.4001;off+=0.05){
+      const rs=sing.map(w=>score(w,off));
+      const sc=rs.reduce((a,r)=>a+(r.hit?1000:0)-(r.miss?300:Math.abs(r.err)),0);
+      if(!best||sc>best.sc)best={sc,rs,off};
+    }
+    MEL.res=[];sing.forEach((w,k)=>{const r=best.rs[k];MEL.res[w.i]=r;w.hidden=false;w.res=r.hit?'ok':'bad';w.label=r.hit?'✓':r.miss?'—':'→'+nnK(r.sung,MEL.tonic,MEL.mode)});
+    chips();
+    const hits=best.rs.filter(r=>r.hit).length,n=best.rs.length,errs=best.rs.filter(r=>!r.miss).map(r=>Math.abs(r.err));
+    const ratio=hits/n,cls=ratio>=0.85?'ok':ratio>=0.5?'warn':'bad';
+    showResult(resBox({cls,text:`Попадание: ${hits} из ${n} нот`},`<div class="mut" style="margin-top:4px">${errs.length?`Средняя ошибка по спетым нотам: ${Math.round(avg(errs))}¢. `:''}Сдвиг по времени: ${Math.round(best.off*1000)} мс ${best.off>0.2?'(запаздываешь — попробуй вступать вместе со щелчком)':''}</div>`));
+    logAttempt(kind,{hit:ratio>=0.85,err:errs.length?avg(errs):null,text:`${MEL.notes.filter(n=>n.midi!=null).map(n=>nn(n.midi)).join(' ')}: ${hits}/${n}`});
+  });
+  $('#new').onclick=()=>{regen();run('listen')};
+  $('#listen').onclick=()=>run('listen');$('#go').onclick=()=>run('sing');$('#stop').onclick=cancelRun;
+}
+
+/* ========================= page: chord ========================= */
+const CTASKS=[
+  {k:'15-3',n:'1 + 5 → большая терция (мажор)',given:[0,7],tgt:4,tn:'большую терцию (3)',deg:['1','5'],q:'мажорное трезвучие'},
+  {k:'15-b3',n:'1 + 5 → малая терция (минор)',given:[0,7],tgt:3,tn:'малую терцию (♭3)',deg:['1','5'],q:'минорное трезвучие'},
+  {k:'13-5',n:'1 + 3 → квинта (мажор)',given:[0,4],tgt:7,tn:'квинту (5)',deg:['1','3'],q:'мажорное трезвучие'},
+  {k:'1b3-5',n:'1 + ♭3 → квинта (минор)',given:[0,3],tgt:7,tn:'квинту (5)',deg:['1','♭3'],q:'минорное трезвучие'},
+  {k:'35-1',n:'3 + 5 → основной тон (1)',given:[4,7],tgt:0,tn:'основной тон (1)',deg:['3','5'],q:'мажорное трезвучие'},
+  {k:'b35-1',n:'♭3 + 5 → основной тон (1)',given:[3,7],tgt:0,tn:'основной тон (1)',deg:['♭3','5'],q:'минорное трезвучие'},
+  {k:'135-b7',n:'1 + 3 + 5 → малая септима (♭7)',given:[0,4,7],tgt:10,tn:'малую септиму (♭7)',deg:['1','3','5'],q:'доминантсептаккорд'},
+  {k:'15-8',n:'1 + 5 → октава (8)',given:[0,7],tgt:12,tn:'октаву (8)',deg:['1','5'],q:'квинта + октава'}];
+const OC={tasks:['15-3','15-b3','13-5'],dur:5,show:false,octFree:true,arp:true};
+function renderChord(main){
+  shell(main,{title:'🧩 Дострой аккорд',
+    desc:'Тренажёр сыграет часть аккорда (например 1-ю и 5-ю ступени) и будет держать её. Ты допеваешь недостающий звук. По умолчанию засчитывается в любой октаве — пой там, где удобно.',
+    pre:HEADPHONES,
+    controls:fld('Пение',sel('dur',[[3,'3 с'],[5,'5 с'],[8,'8 с']],OC.dur,true))+chk('arp','Сначала сыграть по нотам',OC.arp)+chk('show','Показывать целевую ноту',OC.show)+chk('octFree','В любой октаве',OC.octFree)+
+      `<div style="flex-basis:100%"></div><div class="ivgrid">${CTASKS.map(t=>`<label class="chk"><input type="checkbox" class="ctk" value="${t.k}" ${OC.tasks.includes(t.k)?'checked':''}> ${t.n}</label>`).join('')}</div>`,
+    actions:'<button class="pri" data-primary id="go">🎤 Новое задание</button><button id="again">↺ Ещё раз</button><button id="hint">💡 Подсказка: сыграть ответ</button><button id="stop">■ Стоп</button>'});
+  bind(OC);
+  $$('.ctk').forEach(c=>c.onchange=()=>{const v=$$('.ctk').filter(x=>x.checked).map(x=>x.value);if(!v.length){c.checked=true;return}OC.tasks=v});
+  let last=null;
+  const run=guard(async same=>{
+    const tok=newRun();if(!await micOn())return;
+    let task,target;
+    if(same&&last){({task,target}=last)}else{const tk=rnd(OC.tasks);task=CTASKS.find(t=>t.k===tk);target=pickNote(last&&last.target)}
+    last={task,target};
+    const root=target-task.tgt,given=task.given.map(i=>root+i);
+    view.fit([...given,target],3);
+    const t=now()+0.1;let tD=t;
+    if(OC.arp){given.forEach((m,i)=>tone(m,{at:t+i*0.55,dur:0.5}));tD=t+given.length*0.55}
+    const drones=chord(given,{at:tD,dur:Infinity,kind:'organ',gain:0.9});
+    const ts=tD+1.0,te=ts+OC.dur;view.win=[t-0.2,te+1.8];
+    const sg={t0:ts,t1:te,midi:target,hidden:!OC.show,octFree:OC.octFree,label:OC.show?nn(target):''};
+    view.targets=[...given.map((m,i)=>({t0:t,t1:te,midi:m,given:true,label:`${task.deg[i]}: ${nn(m)}`})),sg];
+    showResult('');
+    const desc=`Дано: ${given.map((m,i)=>`<b>${task.deg[i]}</b> = ${nn(m)}`).join(', ')} → спой <b>${task.tn}</b>`;
+    setStatus(desc);
+    await until(ts,tok);
+    while(now()<te){setStatus(`🎤 ${desc} — ${Math.ceil(te-now())} с`,'go');await sleep(0.2,tok)}
+    drones.forEach(d=>d.stop());
+    const r=analyze(ts,te,target,{octFree:OC.octFree}),v=verdict(r,target,OC.octFree);
+    Object.assign(sg,{hidden:false,res:v.hit?'ok':'bad',label:`${nn(target)}`});
+    setStatus('');
+    showResult(resBox(v,`<div class="mut" style="margin-top:4px">Правильный ответ: ${nfull(target)} — получается ${task.q} от ${nn(root)}. Сейчас прозвучит целиком.</div>`));
+    logAttempt('chord',{hit:v.hit,err:r.none?null:r.med,text:`${task.n} от ${nn(root)}: ${v.short}`});
+    await sleep(0.2,tok);chord([...given,target].sort((a,b)=>a-b),{dur:1.8});
+  });
+  $('#go').onclick=()=>run(false);$('#again').onclick=()=>run(true);
+  $('#hint').onclick=()=>{if(last)tone(last.target,{dur:1.2})};$('#stop').onclick=cancelRun;
+}
+
+/* ========================= page: range & key ========================= */
+const R={low:null,high:null,pc:0,mode:'maj',sLo:'',sHi:'',est:null};
+const KP={maj:[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],min:[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17]};
+function estimateKey(ms){
+  const h=new Array(12).fill(0);ms.forEach(m=>h[mod(Math.round(m),12)]++);
+  const corr=(a,b)=>{const ma=avg(a),mb=avg(b);let n=0,da=0,db=0;for(let i=0;i<12;i++){n+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)**2;db+=(b[i]-mb)**2}return n/Math.sqrt(da*db||1)};
+  let best=null;
+  for(const mode of ['maj','min'])for(let pc=0;pc<12;pc++){const c=corr(h,h.map((_,i)=>KP[mode][mod(i-pc,12)]));if(!best||c>best.c)best={pc,mode,c}}
+  return best;
+}
+function drawKb(cv,rows){
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const lo=33,hi=77,n=hi-lo+1,L=110,cw=(W-L-4)/n,kh=26,ky=H-kh-14;
+  g.font='11px system-ui,sans-serif';
+  for(let m=lo;m<=hi;m++){const x=L+(m-lo)*cw,bl=[1,3,6,8,10].includes(mod(m,12));g.fillStyle=bl?'#2a313b':'#cfd6e0';g.fillRect(x+0.5,ky,cw-1,kh);
+    if(mod(m,12)===0){g.fillStyle='#8b95a3';g.fillText(nn(m),x,H-2)}}
+  const rh=Math.min(16,(ky-6)/Math.max(1,rows.length)-4);
+  rows.forEach((r,i)=>{const y=4+i*(rh+4);g.fillStyle='#8b95a3';g.fillText(r.label,4,y+rh-4);
+    if(r.lo==null)return;
+    g.fillStyle=r.color;g.fillRect(L+(r.lo-lo)*cw,y,(r.hi-r.lo+1)*cw,rh);
+    if(r.clo!=null){g.fillStyle='rgba(255,255,255,.25)';g.fillRect(L+(r.clo-lo)*cw,y+rh/2-2,(r.chi-r.clo+1)*cw,4)}
+    g.fillStyle='#0f1216';g.fillText(`${nn(r.lo)}–${nn(r.hi)}`,L+(r.lo-lo)*cw+3,y+rh-4)});
+  const hx=L+(S.home-lo+0.5)*cw;g.fillStyle='#7aa2ff';g.beginPath();g.arc(hx,ky+kh/2,4,0,7);g.fill();
+}
+function renderRange(main){
+  const r=range();
+  shell(main,{title:'📏 Диапазон и тональность',
+    desc:'Замерь свой рабочий диапазон и подбери тональность песни так, чтобы её самая низкая и самая высокая ноты легли в удобную тебе зону.',
+    stage:true,
+    controls:`<div class="grid2" style="width:100%">
+      <div class="box"><h3>1. Мой диапазон</h3>
+        <div class="row"><button id="mLow">🎤 Нижняя граница (6 с)</button><button id="mHigh">🎤 Верхняя граница (6 с)</button><button id="mHome">🎤 Комфортная нота (3 с)</button></div>
+        <p class="mut">Низ: начни с удобной ноты и плавно спускайся вниз до самой низкой, которая ещё звучит без хрипа. Верх: плавно поднимайся до самой высокой, которую берёшь без крика и зажима.</p>
+        <div id="mRes"></div>
+      </div>
+      <div class="box"><h3>2. Подбор тональности песни</h3>
+        <div class="row">${fld('Тональность оригинала',`<select id="kPc">${KEY_MAJ.map((k,i)=>`<option value="${i}" ${R.pc===i?'selected':''}>${k} / ${KEY_MIN[i]}</option>`).join('')}</select>`)}
+        ${fld('Лад',`<select id="kMode"><option value="maj" ${R.mode==='maj'?'selected':''}>мажор</option><option value="min" ${R.mode==='min'?'selected':''}>минор</option></select>`)}</div>
+        <div class="row">${fld('Самая низкая нота песни',`<input type="text" id="sLo" size="6" placeholder="напр. A2" value="${esc(R.sLo)}">`)}${fld('Самая высокая',`<input type="text" id="sHi" size="6" placeholder="напр. E4" value="${esc(R.sHi)}">`)}</div>
+        <div class="row"><button id="sRec">🎤 Напеть фрагмент (15 с)</button><button class="pri" id="kFit">Подобрать</button></div>
+        <p class="mut">Ноты можно вписать (из нот/табов) или напеть кусок песни с самыми низкими и высокими местами — тренажёр определит крайние ноты и примерную тональность того, как ты спел.</p>
+      </div></div>
+      <div class="box" style="width:100%"><canvas class="kb" id="kb"></canvas></div>`,
+    extra:'<div id="kTable" style="margin-top:12px"></div>'});
+  const redraw=()=>{
+    const rows=Object.values(VOICES).map(v=>({label:v.n,lo:v.lo,hi:v.hi,clo:v.clo,chi:v.chi,color:'rgba(139,149,163,.55)'}));
+    rows.push({label:'Твой (сейчас)',lo:r.lo,hi:r.hi,clo:r.clo,chi:r.chi,color:'rgba(79,209,197,.8)'});
+    if(R.low!=null||R.high!=null)rows.push({label:'Замер',lo:R.low??S.home,hi:R.high??S.home,color:'rgba(122,162,255,.85)'});
+    const sl=parseNote(R.sLo),shh=parseNote(R.sHi);
+    if(sl!=null&&shh!=null&&shh>=sl)rows.push({label:'Песня',lo:sl,hi:shh,color:'rgba(251,191,36,.8)'});
+    drawKb($('#kb'),rows);
+  };
+  const mres=()=>{
+    if(R.low==null&&R.high==null){$('#mRes').innerHTML='';return}
+    let h=`<div>Замер: низ <b>${R.low!=null?nn(R.low):'—'}</b>, верх <b>${R.high!=null?nn(R.high):'—'}</b></div>`;
+    if(R.low!=null&&R.high!=null&&R.high-R.low>=7){
+      const c=(R.low+R.high)/2,guess=Object.values(VOICES).sort((a,b)=>Math.abs((a.lo+a.hi)/2-c)-Math.abs((b.lo+b.hi)/2-c))[0];
+      h+=`<div class="mut">Диапазон ${R.high-R.low} полутонов. Ближе всего к типу: <b>${guess.n}</b>.</div><div class="row"><button class="pri" id="mApply">Использовать как мой диапазон</button></div>`;
+    }
+    $('#mRes').innerHTML=h;
+    const b=$('#mApply');if(b)b.onclick=()=>{S.custom={lo:R.low,hi:R.high};S.voice='custom';S.home=clamp(S.home,R.low+2,R.high-2);save();hdr();go('range');setStatus('Диапазон сохранён — упражнения теперь подстроены под него.')};
+  };
+  const measure=guard(async which=>{
+    const tok=newRun();if(!await micOn())return;
+    const ms=await singCapture(6,which==='low'?'🎤 Спускайся вниз до самой низкой ноты':'🎤 Поднимайся вверх до самой высокой ноты',tok);
+    if(ms.length<10){setStatus('Не удалось расслышать голос — попробуй ещё раз громче.','bad');return}
+    if(which==='low')R.low=Math.round(pct(ms,0.05));else R.high=Math.round(pct(ms,0.95));
+    mres();redraw();
+  });
+  $('#mLow').onclick=()=>measure('low');$('#mHigh').onclick=()=>measure('high');
+  $('#mHome').onclick=guard(async()=>{await calibrateHome();redraw()});
+  $('#kPc').onchange=e=>R.pc=Number(e.target.value);$('#kMode').onchange=e=>R.mode=e.target.value;
+  $('#sLo').oninput=e=>{R.sLo=e.target.value;redraw()};$('#sHi').oninput=e=>{R.sHi=e.target.value;redraw()};
+  $('#sRec').onclick=guard(async()=>{
+    const tok=newRun();if(!await micOn())return;
+    const ms=await singCapture(15,'🎤 Пой фрагмент песни',tok);
+    if(ms.length<20){setStatus('Слишком мало голоса в записи — попробуй ещё раз.','bad');return}
+    const lo=Math.round(pct(ms,0.04)),hi=Math.round(pct(ms,0.96)),k=estimateKey(ms);
+    R.sLo=nn(lo).replace('♯','#');R.sHi=nn(hi).replace('♯','#');R.pc=k.pc;R.mode=k.mode;
+    $('#sLo').value=R.sLo;$('#sHi').value=R.sHi;$('#kPc').value=k.pc;$('#kMode').value=k.mode;
+    setStatus(`Ты спел примерно ${nn(lo)}–${nn(hi)}, похоже на тональность <b>${keyName(k.pc,k.mode)}</b> (оценка по гистограмме нот, может ошибаться).`);
+    redraw();fit();
+  });
+  const fit=()=>{
+    const lo=parseNote(R.sLo),hi=parseNote(R.sHi),rr=range();
+    if(lo==null||hi==null||hi<lo){$('#kTable').innerHTML='<div class="bad">Впиши крайние ноты песни в формате A2, C#3, Bb3 (C4 — до первой октавы).</div>';return}
+    const span=hi-lo,comf=rr.chi-rr.clo,cc=(rr.clo+rr.chi)/2;
+    const opts=[];
+    for(let s=-12;s<=12;s++){
+      const L=lo+s,H=hi+s,out=Math.max(0,rr.clo-L)+Math.max(0,H-rr.chi),hard=Math.max(0,rr.lo-L)+Math.max(0,H-rr.hi);
+      opts.push({s,L,H,out,hard,cd:Math.abs((L+H)/2-cc),key:keyName(R.pc+s,R.mode)});
+    }
+    opts.sort((a,b)=>a.hard-b.hard||a.out-b.out||a.cd-b.cd||Math.abs(a.s)-Math.abs(b.s));
+    const top=opts.slice(0,6),orig=opts.find(o=>o.s===0);
+    if(!top.includes(orig))top.push(orig);
+    const lab=o=>o.hard?'<span class="bad">выходит за диапазон</span>':o.out===0?'<span class="ok">удобно</span>':o.out<=2?'<span class="warn">терпимо</span>':'<span class="bad">напряжённо</span>';
+    $('#kTable').innerHTML=`<div class="box"><h3>Варианты для «${range().n}» (комфорт ${nn(rr.clo)}–${nn(rr.chi)})</h3>
+      ${span>comf?`<div class="warn" style="margin-bottom:6px">Диапазон песни (${span} пт) шире твоего комфортного (${comf} пт) — полностью удобной тональности нет, выбирай компромисс или меняй октаву отдельных фраз.</div>`:''}
+      <table><tr><th>Сдвиг</th><th>Тональность</th><th>Диапазон песни</th><th>Оценка</th><th></th></tr>
+      ${top.map((o,i)=>`<tr class="${i===0?'best':''}"><td>${o.s>0?'+':''}${o.s} пт${o.s===0?' (оригинал)':''}</td><td><b>${o.key}</b></td><td>${nn(o.L)} – ${nn(o.H)}</td><td>${lab(o)}</td><td><button class="sm" data-play="${o.s}">▶</button></td></tr>`).join('')}
+      </table><p class="mut">▶ — сыграет тоническое трезвучие новой тональности и крайние ноты песни. «+2 пт» = поднять на 2 полутона (в караоке/транспозиции — «+2»).</p></div>`;
+    $$('[data-play]').forEach(b=>b.onclick=()=>{
+      const s=Number(b.dataset.play),t=now()+0.05,tonic=rr.clo+mod(R.pc+s-rr.clo,12),tri=(R.mode==='min'?[0,3,7]:[0,4,7]).map(i=>tonic+i);
+      newRun();chord(tri,{at:t,dur:1.4});tone(lo+s,{at:t+1.6,dur:0.9});tone(hi+s,{at:t+2.6,dur:1.2});
+    });
+  };
+  $('#kFit').onclick=fit;
+  mres();requestAnimationFrame(redraw);
+  if(R.sLo&&R.sHi)fit();
+}
+
+/* ========================= page: session ========================= */
+function renderSession(main){
+  const rows=PAGES.filter(p=>P.by[p.id]||P.stats[p.id]).map(p=>{const s=P.stats[p.id];
+    return `<tr><td>${p.icon} ${p.title}</td><td>${fmtT(P.by[p.id]||0)}</td><td>${s?s.n:0}</td><td>${s&&s.n?Math.round(s.hit/s.n*100)+'%':'—'}</td><td>${s&&s.errs.length?Math.round(avg(s.errs))+'¢':'—'}</td></tr>`}).join('');
+  main.innerHTML=`<h1>⏱ Сессия</h1>
+  <p class="desc">Статистика текущего занятия. Ничего не сохраняется — после перезагрузки страницы всё начнётся заново. Таймер считает только активное время: если 45 с нет ни звука, ни действий — он стоит.</p>
+  <div class="tiles" style="max-width:640px;margin-bottom:14px">
+    <div class="tile"><span>Позанимался</span><b>${fmtT(P.total)}</b></div>
+    <div class="tile"><span>Цель</span><b>${S.goal} мин ${P.total>=S.goal*60?'✓':''}</b></div>
+    <div class="tile"><span>Попыток</span><b>${Object.values(P.stats).reduce((a,s)=>a+s.n,0)}</b></div>
+  </div>
+  ${rows?`<table style="max-width:800px"><tr><th>Упражнение</th><th>Время</th><th>Попыток</th><th>Успешно</th><th>Ср. ошибка</th></tr>${rows}</table>`:'<p class="mut">Пока пусто — начни любое упражнение.</p>'}
+  <div class="actions" style="margin-top:14px"><button id="reset">Сбросить сессию</button></div>`;
+  $('#reset').onclick=()=>{if(!confirm('Сбросить таймер и статистику?'))return;Object.assign(P,{total:0,by:{},stats:{},hist:{},goalHit:false,started:false});renderTimer();go('session')};
+}
+
+/* ========================= navigation ========================= */
+const PAGES=[
+  {id:'setup',icon:'🎚',title:'Голос и настройки',render:renderSetup},
+  {id:'match',icon:'🎯',title:'Попадание в ноту',render:renderMatch},
+  {id:'hold',icon:'〰️',title:'Удержание ноты',render:renderHold},
+  {id:'ear',icon:'👂',title:'Слух: интервалы',render:renderEar},
+  {id:'echo',icon:'🔁',title:'Повтори мелодию',render:m=>renderMelody(m,'echo')},
+  {id:'along',icon:'🎶',title:'Пой с мелодией',render:m=>renderMelody(m,'along')},
+  {id:'chord',icon:'🧩',title:'Дострой аккорд',render:renderChord},
+  {id:'range',icon:'📏',title:'Диапазон и тональность',render:renderRange},
+  {id:'session',icon:'⏱',title:'Сессия',render:renderSession}];
+let PAGE='setup';
+function go(id){
+  cancelRun();PAGE=id;
+  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===id));
+  const main=$('#main');PAGES.find(p=>p.id===id).render(main);
+  view.attach($('#stage'));renderHistory();
+}
+$('#nav').innerHTML=PAGES.map(p=>`<button data-id="${p.id}"><span class="ic">${p.icon}</span>${p.title}</button>`).join('')+
+  '<div class="hint"><b>Space</b> — старт / следующее<br><b>Esc</b> — стоп<br><br>Для упражнений «вместе с эталоном» нужны наушники.<br><br>Ноты: C4 — до первой октавы (≈262 Гц).</div>';
+$$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.id));
+document.addEventListener('keydown',e=>{
+  const tag=document.activeElement&&document.activeElement.tagName;
+  if(/INPUT|TEXTAREA|SELECT/.test(tag)&&!(tag==='INPUT'&&['checkbox','range'].includes(document.activeElement.type)))return;
+  if(e.code==='Space'){e.preventDefault();const b=$('#main [data-primary]');if(b)b.click()}
+  if(e.key==='Escape')cancelRun();
+});
+document.addEventListener('pointerdown',()=>ping(),{capture:true});
+hdr();go('setup');
+</script>
+</body>
+</html>
