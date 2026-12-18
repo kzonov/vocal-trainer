@@ -565,12 +565,12 @@ function renderMatch(main){
 }
 
 /* ========================= page: hold ========================= */
-const OH={dur:6,mode:'alone',show:true};
+const OH={dur:6,mode:'alone',show:true,auto:false};
 function renderHold(main){
   shell(main,{title:'〰️ Удержание ноты',
     desc:'Тяни ноту ровно, без «плавания». Режим «сам»: нота прозвучит и затихнет — дальше держишь её по памяти. Режим «вместе»: нота звучит всё время, ты тянешь в унисон. Оцениваются точность, плавание (σ) и дрейф (куда уходит нота за время удержания).',
     pre:OH.mode==='drone'?HEADPHONES:'',
-    controls:fld('Режим',sel('mode',[['alone','Нота звучит → держу сам'],['drone','Нота звучит всё время']],OH.mode))+fld('Длительность',sel('dur',[[4,'4 с'],[6,'6 с'],[8,'8 с'],[12,'12 с'],[16,'16 с'],[20,'20 с']],OH.dur,true))+chk('show','Показывать ноту',OH.show),
+    controls:fld('Режим',sel('mode',[['alone','Нота звучит → держу сам'],['drone','Нота звучит всё время']],OH.mode))+fld('Длительность',sel('dur',[[4,'4 с'],[6,'6 с'],[8,'8 с'],[12,'12 с'],[16,'16 с'],[20,'20 с']],OH.dur,true))+chk('show','Показывать ноту',OH.show)+chk('auto','Автоматически следующая',OH.auto),
     actions:'<button class="pri" data-primary id="go">🎤 Новая нота</button><button id="again">↺ Эту же ещё раз</button><button id="stop">■ Стоп</button>'});
   bind(OH,k=>{if(k==='mode')go('hold')});
   let last=null;
@@ -591,7 +591,7 @@ function renderHold(main){
     const r=analyze(ts,te,target,{onset:0.4}),v=verdict(r,target);
     Object.assign(sing,{hidden:false,label:nn(target)});
     setStatus('');
-    if(r.none){showResult(resBox(v));sing.res='bad';logAttempt('hold',{hit:false,text:`${nn(target)}: не услышан`});return}
+    if(r.none){showResult(resBox(v));sing.res='bad';logAttempt('hold',{hit:false,text:`${nn(target)}: не услышан`});if(OH.auto){await sleep(2.5,tok);run(false)}return}
     const drift=r.slope*r.dur,hit=Math.abs(r.med)<=S.tol&&r.within>=0.7;
     const score=Math.round(r.within*100*Math.min(1,r.voiced/0.85));
     sing.res=hit?'ok':'bad';
@@ -610,6 +610,7 @@ function renderHold(main){
       <div class="tile"><span>Звучание без разрывов</span><b>${Math.round(Math.min(1,r.voiced)*100)}%</b></div>
     </div><div style="margin-top:8px">${tips.join('<br>')}</div>`));
     logAttempt('hold',{hit,err:r.med,text:`${nn(target)} ${OH.dur} с: ${score}/100, σ ${Math.round(r.sd)}¢`});
+    if(OH.auto){await sleep(3,tok);run(false)}
   });
   $('#go').onclick=()=>run(false);$('#again').onclick=()=>run(true);$('#stop').onclick=cancelRun;
 }
@@ -774,7 +775,7 @@ function genRandom(tonic,sc,len){
   }
   return out.map((i,k)=>({midi:d2m(tonic,i,sc),beats:k===len-1?2:1,deg:degLabel(i)}));
 }
-const OMel={src:'random',preset:0,custom:'1 2 3 5:2 3 1:2',mode:'maj',len:4,bpm:80,tonic:'home',show:true,metro:true,guide:0.5};
+const OMel={src:'random',preset:0,custom:'1 2 3 5:2 3 1:2',mode:'maj',len:4,bpm:80,tonic:'home',show:true,metro:true,guide:0.5,auto:false};
 let MEL=null;
 function makeMelody(){
   const r=range();
@@ -806,7 +807,7 @@ function renderMelody(main,kind){
       fld('Тоника',sel('tonic',[['home','опорная нота'],['rand','случайная']],OMel.tonic))+
       fld(`Темп: <b id="bpmv">${OMel.bpm}</b> BPM`,rng('bpm',50,140,5,OMel.bpm))+
       (echo?'':fld('Громкость подсказки',rng('guide',0,1,0.05,OMel.guide)))+
-      chk('show','Показывать ноты',OMel.show)+chk('metro','Метроном при пении',OMel.metro)+
+      chk('show','Показывать ноты',OMel.show)+chk('metro','Метроном при пении',OMel.metro)+chk('auto','Автоматически следующая',OMel.auto)+
       (OMel.src==='custom'?`<div style="flex-basis:100%">${fld('Своя мелодия: ступени лада (1–7, 8 = октава, -5 = на октаву ниже, b3/#4) или ноты (C3 F#3 Bb2); «:2» — длительность в долях, «_» — пауза',`<textarea data-k="custom">${esc(OMel.custom)}</textarea>`)}</div>`:''),
     actions:`<button id="new">🎲 Новая мелодия</button><button id="listen">▶ Послушать</button><button class="pri" data-primary id="go">🎤 ${echo?'Слушать и повторить':'Петь вместе'}</button><button id="stop">■ Стоп</button>`,
     extra:''});
@@ -876,7 +877,15 @@ function renderMelody(main,kind){
     const hits=best.rs.filter(r=>r.hit).length,n=best.rs.length,errs=best.rs.filter(r=>!r.miss).map(r=>Math.abs(r.err));
     const ratio=hits/n,cls=ratio>=0.85?'ok':ratio>=0.5?'warn':'bad';
     showResult(resBox({cls,text:`Попадание: ${hits} из ${n} нот`},`<div class="mut" style="margin-top:4px">${errs.length?`Средняя ошибка по спетым нотам: ${Math.round(avg(errs))}¢. `:''}Сдвиг по времени: ${Math.round(best.off*1000)} мс ${best.off>0.2?'(запаздываешь — попробуй вступать вместе со щелчком)':''}</div>`));
+    const autoNext=async()=>{
+      await sleep(3,tok);
+      // случайная — новая мелодия, заготовка — следующая по списку, своя — повтор
+      if(OMel.src==='random')regen();
+      else if(OMel.src==='preset'){OMel.preset=(OMel.preset+1)%PRESETS.length;const ps=$('select[data-k="preset"]');if(ps)ps.value=OMel.preset;regen()}
+      run('sing');
+    };
     logAttempt(kind,{hit:ratio>=0.85,err:errs.length?avg(errs):null,text:`${MEL.notes.filter(n=>n.midi!=null).map(n=>nn(n.midi)).join(' ')}: ${hits}/${n}`});
+    if(OMel.auto)await autoNext();
   });
   $('#new').onclick=()=>{regen();run('listen')};
   $('#listen').onclick=()=>run('listen');$('#go').onclick=()=>run('sing');$('#stop').onclick=cancelRun;
