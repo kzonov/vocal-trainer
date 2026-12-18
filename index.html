@@ -614,21 +614,23 @@ function renderHold(main){
 }
 
 /* ========================= page: ear ========================= */
-const OE={type:'iv',mode:'guess',dir:'asc',ivs:[3,4,5,7,12],chords:['maj','min']};
+const OE={type:'iv',mode:'guess',dir:'asc',ivs:[3,4,5,7,12],chords:['maj','min'],drone:false,sdur:3};
 function renderEar(main){
   const isIv=OE.type==='iv',sing=isIv&&OE.mode==='sing';
   const boxes=isIv?IV.map(i=>`<label class="chk"><input type="checkbox" class="ivc" value="${i.s}" ${OE.ivs.includes(i.s)?'checked':''}> ${i.n}</label>`).join('')
     :CHORDS.map(c=>`<label class="chk"><input type="checkbox" class="ivc" value="${c.k}" ${OE.chords.includes(c.k)?'checked':''}> ${c.n}</label>`).join('');
   shell(main,{title:'👂 Слух: интервалы и аккорды',
-    desc:sing?'Прозвучит нижняя (или верхняя) нота — спой от неё названный интервал. Хороший способ «услышать» интервал изнутри.':'Прозвучат две ноты или аккорд — определи на слух, что это. После ответа можно переслушать.',
+    desc:sing?'Прозвучит нижняя (или верхняя) нота — спой от неё названный интервал. Хороший способ «услышать» интервал изнутри. С опцией «Базовая нота звучит, пока поёшь» поёшь интервал поверх неё — так слышно, как интервал звучит гармонически.':'Прозвучат две ноты или аккорд — определи на слух, что это. После ответа можно переслушать.',
     controls:fld('Что тренируем',sel('type',[['iv','Интервалы'],['ch','Аккорды']],OE.type))+
       (isIv?fld('Режим',sel('mode',[['guess','Угадать на слух'],['sing','Спеть интервал']],OE.mode)):'')+
+      (sing?fld('Время на пение',sel('sdur',[[3,'3 с'],[5,'5 с'],[8,'8 с']],OE.sdur,true))+chk('drone','Базовая нота звучит, пока поёшь',OE.drone):'')+
       fld('Как играть',sel('dir',[['asc','Снизу вверх'],['desc','Сверху вниз'],['harm','Одновременно']],OE.dir))+
       `<div style="flex-basis:100%"></div><div class="ivgrid">${boxes}</div>`,
     actions:`<button class="pri" data-primary id="go">${sing?'🎤 Новое задание':'▶ Новое задание'}</button><button id="rep">🔁 Послушать ещё</button><button id="stop">■ Стоп</button>`,
+    pre:sing&&OE.drone?HEADPHONES:'',
     extra:'<div class="answers" id="answers"></div>'});
   $('#answers').remove();$('#status').insertAdjacentHTML('beforebegin','<div class="answers" id="answers"></div>');
-  bind(OE,k=>{if(k==='type'||k==='mode')go('ear')});
+  bind(OE,k=>{if(k==='type'||k==='mode'||k==='drone')go('ear')});
   $$('.ivc').forEach(c=>c.onchange=()=>{
     const v=$$('.ivc').filter(x=>x.checked).map(x=>isIv?Number(x.value):x.value);
     if(!v.length){c.checked=true;return}
@@ -671,20 +673,23 @@ function renderEar(main){
     const s=rnd(OE.ivs),down=OE.dir==='desc',target=pickNote(),root=down?target+s:target-s;
     q={kind:'iv',s,root,target,dir:OE.dir,sing:true};
     view.fit([root,target],4);
-    const t=now()+0.1,ts=t+1.6,te=ts+3;
+    const t=now()+0.1,ts=t+1.6,te=ts+OE.sdur;
     view.win=[t-0.2,te+0.3];
     const sg={t0:ts,t1:te,midi:target,hidden:true,octFree:S.octFree};
-    view.targets=[{t0:t,t1:t+1.3,midi:root,given:true,label:nn(root)},sg];
-    tone(root,{at:t,dur:1.3});
+    view.targets=[{t0:t,t1:OE.drone?te:t+1.3,midi:root,given:true,label:nn(root)},sg];
+    const drone=OE.drone?tone(root,{at:t,dur:Infinity,kind:'organ',gain:0.8}):null;
+    if(!drone)tone(root,{at:t,dur:1.3});
     setStatus(`Нота ${nfull(root)} — спой <b>${ivName(s)}</b> ${down?'вниз ↓':'вверх ↑'}`);
     await until(ts,tok);setStatus(`🎤 Пой ${ivName(s)} ${down?'вниз':'вверх'}!`,'go');
     await until(te+0.05,tok);
+    if(drone)drone.stop();
     const r=analyze(ts,te,target),v=verdict(r,target);
     Object.assign(sg,{hidden:false,res:v.hit?'ok':'bad',label:nn(target)});
     setStatus('');
     showResult(resBox(v,`<div class="mut" style="margin-top:4px">${ivName(s)} ${down?'вниз':'вверх'} от ${nn(root)} = ${nfull(target)}. Сейчас прозвучит правильный ответ.</div>`));
     logAttempt('ear',{hit:v.hit,err:r.none?null:r.med,text:`спеть ${ivName(s)} ${down?'↓':'↑'} от ${nn(root)}: ${v.short}`});
-    await sleep(0.3,tok);tone(root,{dur:0.8});tone(target,{at:now()+0.8,dur:1.2});
+    await sleep(0.3,tok);const t2=now();tone(root,{at:t2,dur:0.8});tone(target,{at:t2+0.8,dur:1});
+    if(OE.drone)chord([root,target],{at:t2+1.9,dur:1.6});
   });
   $('#go').onclick=()=>sing?runSing():newGuess();
   $('#rep').onclick=()=>{if(!q)return;if(q.sing){tone(q.root,{dur:1.2})}else play(q)};
