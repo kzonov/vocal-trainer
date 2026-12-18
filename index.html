@@ -177,7 +177,7 @@ const VOICES={
   bass:{n:'Бас',lo:40,hi:64,clo:43,chi:60,home:48},
   baritone:{n:'Баритон',lo:45,hi:69,clo:48,chi:65,home:53},
   tenor:{n:'Тенор',lo:48,hi:72,clo:52,chi:69,home:57}};
-const DEF={voice:'baritone',home:53,custom:null,spread:'5',instrument:'piano',octUp:false,volume:0.7,tol:30,octFree:false,gate:0.01,echo:false,goal:15};
+const DEF={beep:true,voice:'baritone',home:53,custom:null,spread:'5',instrument:'piano',octUp:false,volume:0.7,tol:30,octFree:false,gate:0.01,echo:false,goal:15};
 let S={...DEF};
 try{Object.assign(S,JSON.parse(localStorage.getItem('vt-settings')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('vt-settings',JSON.stringify(S))}catch(e){}};
@@ -344,6 +344,7 @@ function renderTimer(){
 }
 $('#pauseBtn').onclick=()=>{P.paused=!P.paused;renderTimer()};
 function logAttempt(ex,{hit,err,text}){
+  if(S.beep)cue(hit);
   const s=P.stats[ex]??={n:0,hit:0,errs:[]};s.n++;if(hit)s.hit++;
   if(err!=null&&isFinite(err))s.errs.push(Math.abs(err));
   (P.hist[ex]??=[]).unshift({t:new Date(),hit,text});renderHistory();
@@ -502,6 +503,7 @@ function renderSetup(main){
       ${fld('Цель на сессию',sel('goal',[[5,'5 мин'],[10,'10 мин'],[15,'15 мин'],[20,'20 мин'],[30,'30 мин'],[45,'45 мин']],S.goal,true))}</div>
       <div class="row">${fld('Громкость',rng('volume',0,1,0.05,S.volume))}${fld('Чувствительность микрофона (порог)',rng('gate',0.002,0.05,0.001,S.gate))}</div>
       <div class="row">${chk('octFree','Засчитывать ноту в любой октаве',S.octFree)}</div>
+      <div class="row">${chk('beep','Звуковой сигнал «правильно / неправильно»',S.beep)}</div>
       <div class="row">${chk('octUp','Эталон на октаву выше (если динамики ноутбука не тянут бас)',S.octUp)}</div>
       <div class="row">${chk('echo','Эхоподавление микрофона (если поёшь без наушников)',S.echo)}</div>
     </div>
@@ -531,11 +533,11 @@ async function calibrateHome(){
 }
 
 /* ========================= page: match ========================= */
-const OM={ref:1.5,ans:3,show:true,auto:false,beep:true};
+const OM={ref:1.5,ans:3,show:true,auto:false};
 function renderMatch(main){
   shell(main,{title:'🎯 Попадание в ноту',
     desc:'Тренажёр играет ноту — сразу повтори её голосом. Первые ~0.3 с атаки не учитываются, оценивается средняя высота. Space — новая нота, Esc — стоп.',
-    controls:fld('Звучит',sel('ref',[[1,'1 с'],[1.5,'1.5 с'],[2.5,'2.5 с']],OM.ref,true))+fld('Время на ответ',sel('ans',[[2,'2 с'],[3,'3 с'],[4,'4 с'],[6,'6 с']],OM.ans,true))+chk('show','Показывать название ноты',OM.show)+chk('auto','Автоматически следующая',OM.auto)+chk('beep','Звуковой сигнал результата',OM.beep),
+    controls:fld('Звучит',sel('ref',[[1,'1 с'],[1.5,'1.5 с'],[2.5,'2.5 с']],OM.ref,true))+fld('Время на ответ',sel('ans',[[2,'2 с'],[3,'3 с'],[4,'4 с'],[6,'6 с']],OM.ans,true))+chk('show','Показывать название ноты',OM.show)+chk('auto','Автоматически следующая',OM.auto),
     actions:'<button class="pri" data-primary id="go">🎤 Новая нота</button><button id="again">↺ Эту же ещё раз</button><button id="hear">▶ Сыграть ноту</button><button id="stop">■ Стоп</button>'});
   bind(OM);
   let last=null;
@@ -555,7 +557,6 @@ function renderMatch(main){
     Object.assign(sing,{hidden:false,res:v.hit?'ok':'bad',label:nn(target)});
     setStatus('');
     showResult(resBox(v,`<div class="mut" style="margin-top:4px">Цель: ${nfull(target)}${r.none?'':` · плавание ±${Math.round(r.sd)}¢ · в зоне ${Math.round(r.within*100)}% времени`}</div>`));
-    if(OM.beep)cue(v.hit);
     logAttempt('match',{hit:v.hit,err:r.none?null:r.med,text:`${nn(target)}: ${v.short}`});
     if(OM.auto){await sleep(1.8,tok);run(false)}
   });
@@ -614,7 +615,7 @@ function renderHold(main){
 }
 
 /* ========================= page: ear ========================= */
-const OE={type:'iv',mode:'guess',dir:'asc',ivs:[3,4,5,7,12],chords:['maj','min'],drone:false,sdur:3};
+const OE={type:'iv',mode:'guess',dir:'asc',ivs:[3,4,5,7,12],chords:['maj','min'],drone:false,sdur:3,auto:false};
 function renderEar(main){
   const isIv=OE.type==='iv',sing=isIv&&OE.mode==='sing';
   const boxes=isIv?IV.map(i=>`<label class="chk"><input type="checkbox" class="ivc" value="${i.s}" ${OE.ivs.includes(i.s)?'checked':''}> ${i.n}</label>`).join('')
@@ -624,7 +625,7 @@ function renderEar(main){
     controls:fld('Что тренируем',sel('type',[['iv','Интервалы'],['ch','Аккорды']],OE.type))+
       (isIv?fld('Режим',sel('mode',[['guess','Угадать на слух'],['sing','Спеть интервал']],OE.mode)):'')+
       (sing?fld('Время на пение',sel('sdur',[[3,'3 с'],[5,'5 с'],[8,'8 с']],OE.sdur,true))+chk('drone','Базовая нота звучит, пока поёшь',OE.drone):'')+
-      fld('Как играть',sel('dir',[['asc','Снизу вверх'],['desc','Сверху вниз'],['harm','Одновременно']],OE.dir))+
+      fld('Как играть',sel('dir',[['asc','Снизу вверх'],['desc','Сверху вниз'],['harm','Одновременно']],OE.dir))+chk('auto','Автоматически следующее',OE.auto)+
       `<div style="flex-basis:100%"></div><div class="ivgrid">${boxes}</div>`,
     actions:`<button class="pri" data-primary id="go">${sing?'🎤 Новое задание':'▶ Новое задание'}</button><button id="rep">🔁 Послушать ещё</button><button id="stop">■ Стоп</button>`,
     pre:sing&&OE.drone?HEADPHONES:'',
@@ -646,6 +647,7 @@ function renderEar(main){
       if(q.kind==='ch'){chord(ns,{at:end,dur:1.5});end+=1.5}}
     view.fit(ns,4);view.win=[t-0.2,Math.max(end+0.3,t+4)];
     view.targets=q.answered?ns.map((m,i)=>{const st=q.dir==='harm'||q.kind==='ch'?t:t+(q.dir==='desc'?ns.length-1-i:i)*0.85;return {t0:st,t1:end,midi:m,given:true,label:nn(m)}}):[];
+    return end;
   };
   const answer=(key,btn)=>{
     if(!q||q.answered)return;q.answered=true;
@@ -655,7 +657,8 @@ function renderEar(main){
     const ns=notesOf(q).map(nn).join(' – ');
     setStatus(ok?`<span class="ok">✓ Верно: ${name}</span> <span class="mut">(${ns})</span>`:`<span class="bad">✗ Это ${name}</span> <span class="mut">(${ns})</span>`);
     logAttempt('ear',{hit:ok,text:`${name}${ok?'':' (ответ: '+(q.kind==='iv'?ivName(Number(key)):CHORDS.find(c=>c.k===key).n)+')'}`});
-    view.targets=[];play(q);
+    view.targets=[];const end=play(q);
+    if(OE.auto){const tok=RUN;guard(async()=>{await until(end+1.2,tok);newGuess()})()}
   };
   const newGuess=()=>{
     newRun();showResult('');
@@ -690,6 +693,7 @@ function renderEar(main){
     logAttempt('ear',{hit:v.hit,err:r.none?null:r.med,text:`спеть ${ivName(s)} ${down?'↓':'↑'} от ${nn(root)}: ${v.short}`});
     await sleep(0.3,tok);const t2=now();tone(root,{at:t2,dur:0.8});tone(target,{at:t2+0.8,dur:1});
     if(OE.drone)chord([root,target],{at:t2+1.9,dur:1.6});
+    if(OE.auto){await sleep(OE.drone?4:2.4,tok);runSing()}
   });
   $('#go').onclick=()=>sing?runSing():newGuess();
   $('#rep').onclick=()=>{if(!q)return;if(q.sing){tone(q.root,{dur:1.2})}else play(q)};
@@ -888,12 +892,12 @@ const CTASKS=[
   {k:'b35-1',n:'♭3 + 5 → основной тон (1)',given:[3,7],tgt:0,tn:'основной тон (1)',deg:['♭3','5'],q:'минорное трезвучие'},
   {k:'135-b7',n:'1 + 3 + 5 → малая септима (♭7)',given:[0,4,7],tgt:10,tn:'малую септиму (♭7)',deg:['1','3','5'],q:'доминантсептаккорд'},
   {k:'15-8',n:'1 + 5 → октава (8)',given:[0,7],tgt:12,tn:'октаву (8)',deg:['1','5'],q:'квинта + октава'}];
-const OC={tasks:['15-3','15-b3','13-5'],dur:5,show:false,octFree:true,arp:true};
+const OC={tasks:['15-3','15-b3','13-5'],dur:5,show:false,octFree:true,arp:true,auto:false};
 function renderChord(main){
   shell(main,{title:'🧩 Дострой аккорд',
     desc:'Тренажёр сыграет часть аккорда (например 1-ю и 5-ю ступени) и будет держать её. Ты допеваешь недостающий звук. По умолчанию засчитывается в любой октаве — пой там, где удобно.',
     pre:HEADPHONES,
-    controls:fld('Пение',sel('dur',[[3,'3 с'],[5,'5 с'],[8,'8 с']],OC.dur,true))+chk('arp','Сначала сыграть по нотам',OC.arp)+chk('show','Показывать целевую ноту',OC.show)+chk('octFree','В любой октаве',OC.octFree)+
+    controls:fld('Пение',sel('dur',[[3,'3 с'],[5,'5 с'],[8,'8 с']],OC.dur,true))+chk('arp','Сначала сыграть по нотам',OC.arp)+chk('show','Показывать целевую ноту',OC.show)+chk('octFree','В любой октаве',OC.octFree)+chk('auto','Автоматически следующее',OC.auto)+
       `<div style="flex-basis:100%"></div><div class="ivgrid">${CTASKS.map(t=>`<label class="chk"><input type="checkbox" class="ctk" value="${t.k}" ${OC.tasks.includes(t.k)?'checked':''}> ${t.n}</label>`).join('')}</div>`,
     actions:'<button class="pri" data-primary id="go">🎤 Новое задание</button><button id="again">↺ Ещё раз</button><button id="hint">💡 Подсказка: сыграть ответ</button><button id="stop">■ Стоп</button>'});
   bind(OC);
@@ -924,6 +928,7 @@ function renderChord(main){
     showResult(resBox(v,`<div class="mut" style="margin-top:4px">Правильный ответ: ${nfull(target)} — получается ${task.q} от ${nn(root)}. Сейчас прозвучит целиком.</div>`));
     logAttempt('chord',{hit:v.hit,err:r.none?null:r.med,text:`${task.n} от ${nn(root)}: ${v.short}`});
     await sleep(0.2,tok);chord([...given,target].sort((a,b)=>a-b),{dur:1.8});
+    if(OC.auto){await sleep(2.8,tok);run(false)}
   });
   $('#go').onclick=()=>run(false);$('#again').onclick=()=>run(true);
   $('#hint').onclick=()=>{if(last)tone(last.target,{dur:1.2})};$('#stop').onclick=cancelRun;
@@ -1074,6 +1079,12 @@ function go(id){
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===id));
   const main=$('#main');PAGES.find(p=>p.id===id).render(main);
   view.attach($('#stage'));renderHistory();
+  const ctl=$('#main .controls');
+  if(['match','hold','ear','echo','along','chord'].includes(id)&&ctl){
+    const html=`<label class="chk"><input type="checkbox" id="beepChk" ${S.beep?'checked':''}> 🔔 Звук результата</label>`,br=ctl.querySelector('div[style*="flex-basis"]');
+    if(br)br.insertAdjacentHTML('beforebegin',html);else ctl.insertAdjacentHTML('beforeend',html);
+    $('#beepChk').onchange=e=>{S.beep=e.target.checked;save()};
+  }
 }
 $('#nav').innerHTML=PAGES.map(p=>`<button data-id="${p.id}"><span class="ic">${p.icon}</span>${p.title}</button>`).join('')+
   '<div class="hint"><b>Space</b> — старт / следующее<br><b>Esc</b> — стоп<br><br>Для упражнений «вместе с эталоном» нужны наушники.<br><br>Ноты: C4 — до первой октавы (≈262 Гц).</div>';
