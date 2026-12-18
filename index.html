@@ -89,6 +89,7 @@ table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
 th{color:var(--mut);font-weight:500;font-size:12px}
 tr.best td{background:rgba(79,209,197,.08)}
+.ctip{display:none;position:absolute;pointer-events:none;background:#0b0e12;border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:12px;white-space:nowrap;z-index:3}
 .note{background:rgba(122,162,255,.08);border:1px solid rgba(122,162,255,.3);border-radius:8px;padding:7px 11px;color:#c8d6ff;font-size:13px;margin-bottom:10px;max-width:820px}
 canvas.kb{width:100%;height:120px;display:block}
 textarea{width:100%;min-height:54px}
@@ -328,12 +329,26 @@ function tunerUI(s){
 function hdr(){$('#vsum').innerHTML=`${range().n} · опорная нота <b>${nn(S.home)}</b>`;$('#goalTxt').textContent='/ '+S.goal+' мин';renderTimer()}
 
 /* ========================= practice timer & stats ========================= */
-const P={total:0,by:{},last:0,paused:false,started:false,goalHit:false,stats:{},hist:{}};
+const P={total:0,by:{},last:0,paused:false,started:false,goalHit:false,stats:{},hist:{},t0:Date.now()};
+// Постоянная история в localStorage: по дням (время, попытки по упражнениям) + журнал попыток
+const H_KEY='vt-history';
+let H={v:1,days:{},att:[]};
+try{const x=JSON.parse(localStorage.getItem(H_KEY)||'null');if(x&&typeof x.days==='object'&&Array.isArray(x.att))H=x}catch(e){}
+const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>dayKey(new Date());
+const pDay=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const hDay=()=>H.days[today()]??={t:0,by:{},ex:{}};
+let hDirty=false;
+function hSave(){try{localStorage.setItem(H_KEY,JSON.stringify(H));hDirty=false}catch(e){}}
+setInterval(()=>{if(hDirty)hSave()},10000);
+addEventListener('pagehide',()=>hSave());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&hDirty)hSave()});
 function ping(){P.last=performance.now();P.started=true}
 setInterval(()=>{
   if(P.paused||!P.started||document.visibilityState!=='visible')return;
   if(performance.now()-P.last>45000)return; // idle > 45 s — не считаем
   P.total++;P.by[PAGE]=(P.by[PAGE]||0)+1;renderTimer();
+  const d=hDay();d.t++;d.by[PAGE]=(d.by[PAGE]||0)+1;hDirty=true;
   if(!P.goalHit&&P.total>=S.goal*60){P.goalHit=true;setStatus(`🎉 Цель ${S.goal} мин на сегодня выполнена!`,'go')}
 },1000);
 function renderTimer(){
@@ -343,8 +358,13 @@ function renderTimer(){
   $('#tm').style.opacity=P.paused?.5:1;
 }
 $('#pauseBtn').onclick=()=>{P.paused=!P.paused;renderTimer()};
-function logAttempt(ex,{hit,err,text}){
+function logAttempt(ex,{hit,err,text,note=null,key=null}){
   if(S.beep)cue(hit);
+  const okErr=err!=null&&isFinite(err);
+  const e=hDay().ex[ex]??={n:0,hit:0,es:0,en:0};e.n++;if(hit)e.hit++;if(okErr){e.es+=Math.abs(err);e.en++}
+  H.att.push({ts:Date.now(),ex,hit:hit?1:0,err:okErr?Math.round(err):null,note,key,text});
+  if(H.att.length>5000)H.att.splice(0,H.att.length-5000);
+  hSave();
   const s=P.stats[ex]??={n:0,hit:0,errs:[]};s.n++;if(hit)s.hit++;
   if(err!=null&&isFinite(err))s.errs.push(Math.abs(err));
   (P.hist[ex]??=[]).unshift({t:new Date(),hit,text});renderHistory();
@@ -557,7 +577,7 @@ function renderMatch(main){
     Object.assign(sing,{hidden:false,res:v.hit?'ok':'bad',label:nn(target)});
     setStatus('');
     showResult(resBox(v,`<div class="mut" style="margin-top:4px">Цель: ${nfull(target)}${r.none?'':` · плавание ±${Math.round(r.sd)}¢ · в зоне ${Math.round(r.within*100)}% времени`}</div>`));
-    logAttempt('match',{hit:v.hit,err:r.none?null:r.med,text:`${nn(target)}: ${v.short}`});
+    logAttempt('match',{note:target,hit:v.hit,err:r.none?null:r.med,text:`${nn(target)}: ${v.short}`});
     if(OM.auto){await sleep(1.8,tok);run(false)}
   });
   $('#go').onclick=()=>run(false);$('#again').onclick=()=>run(true);
@@ -591,7 +611,7 @@ function renderHold(main){
     const r=analyze(ts,te,target,{onset:0.4}),v=verdict(r,target);
     Object.assign(sing,{hidden:false,label:nn(target)});
     setStatus('');
-    if(r.none){showResult(resBox(v));sing.res='bad';logAttempt('hold',{hit:false,text:`${nn(target)}: не услышан`});if(OH.auto){await sleep(2.5,tok);run(false)}return}
+    if(r.none){showResult(resBox(v));sing.res='bad';logAttempt('hold',{note:target,hit:false,text:`${nn(target)}: не услышан`});if(OH.auto){await sleep(2.5,tok);run(false)}return}
     const drift=r.slope*r.dur,hit=Math.abs(r.med)<=S.tol&&r.within>=0.7;
     const score=Math.round(r.within*100*Math.min(1,r.voiced/0.85));
     sing.res=hit?'ok':'bad';
@@ -609,7 +629,7 @@ function renderHold(main){
       <div class="tile"><span>Самый длинный ровный отрезок</span><b>${r.streak.toFixed(1)} с</b></div>
       <div class="tile"><span>Звучание без разрывов</span><b>${Math.round(Math.min(1,r.voiced)*100)}%</b></div>
     </div><div style="margin-top:8px">${tips.join('<br>')}</div>`));
-    logAttempt('hold',{hit,err:r.med,text:`${nn(target)} ${OH.dur} с: ${score}/100, σ ${Math.round(r.sd)}¢`});
+    logAttempt('hold',{note:target,hit,err:r.med,text:`${nn(target)} ${OH.dur} с: ${score}/100, σ ${Math.round(r.sd)}¢`});
     if(OH.auto){await sleep(3,tok);run(false)}
   });
   $('#go').onclick=()=>run(false);$('#again').onclick=()=>run(true);$('#stop').onclick=cancelRun;
@@ -657,7 +677,7 @@ function renderEar(main){
     const name=q.kind==='iv'?ivName(q.s):CHORDS.find(c=>c.k===q.k).n;
     const ns=notesOf(q).map(nn).join(' – ');
     setStatus(ok?`<span class="ok">✓ Верно: ${name}</span> <span class="mut">(${ns})</span>`:`<span class="bad">✗ Это ${name}</span> <span class="mut">(${ns})</span>`);
-    logAttempt('ear',{hit:ok,text:`${name}${ok?'':' (ответ: '+(q.kind==='iv'?ivName(Number(key)):CHORDS.find(c=>c.k===key).n)+')'}`});
+    logAttempt('ear',{key:`Узнать: ${name}`,hit:ok,text:`${name}${ok?'':' — ты ответил: '+(q.kind==='iv'?ivName(Number(key)):CHORDS.find(c=>c.k===key).n)}`});
     view.targets=[];const end=play(q);
     if(OE.auto){const tok=RUN;guard(async()=>{await until(end+1.2,tok);newGuess()})()}
   };
@@ -691,7 +711,7 @@ function renderEar(main){
     Object.assign(sg,{hidden:false,res:v.hit?'ok':'bad',label:nn(target)});
     setStatus('');
     showResult(resBox(v,`<div class="mut" style="margin-top:4px">${ivName(s)} ${down?'вниз':'вверх'} от ${nn(root)} = ${nfull(target)}. Сейчас прозвучит правильный ответ.</div>`));
-    logAttempt('ear',{hit:v.hit,err:r.none?null:r.med,text:`спеть ${ivName(s)} ${down?'↓':'↑'} от ${nn(root)}: ${v.short}`});
+    logAttempt('ear',{key:`Спеть: ${ivName(s)} ${down?'вниз':'вверх'}`,note:target,hit:v.hit,err:r.none?null:r.med,text:`спеть ${ivName(s)} ${down?'↓':'↑'} от ${nn(root)}: ${v.short}`});
     await sleep(0.3,tok);const t2=now();tone(root,{at:t2,dur:0.8});tone(target,{at:t2+0.8,dur:1});
     if(OE.drone)chord([root,target],{at:t2+1.9,dur:1.6});
     if(OE.auto){await sleep(OE.drone?4:2.4,tok);runSing()}
@@ -935,7 +955,7 @@ function renderChord(main){
     Object.assign(sg,{hidden:false,res:v.hit?'ok':'bad',label:`${nn(target)}`});
     setStatus('');
     showResult(resBox(v,`<div class="mut" style="margin-top:4px">Правильный ответ: ${nfull(target)} — получается ${task.q} от ${nn(root)}. Сейчас прозвучит целиком.</div>`));
-    logAttempt('chord',{hit:v.hit,err:r.none?null:r.med,text:`${task.n} от ${nn(root)}: ${v.short}`});
+    logAttempt('chord',{key:task.n,note:target,hit:v.hit,err:r.none?null:r.med,text:`${task.n} от ${nn(root)}: ${v.short}`});
     await sleep(0.2,tok);chord([...given,target].sort((a,b)=>a-b),{dur:1.8});
     if(OC.auto){await sleep(2.8,tok);run(false)}
   });
@@ -1055,20 +1075,126 @@ function renderRange(main){
   if(R.sLo&&R.sHi)fit();
 }
 
-/* ========================= page: session ========================= */
-function renderSession(main){
-  const rows=PAGES.filter(p=>P.by[p.id]||P.stats[p.id]).map(p=>{const s=P.stats[p.id];
-    return `<tr><td>${p.icon} ${p.title}</td><td>${fmtT(P.by[p.id]||0)}</td><td>${s?s.n:0}</td><td>${s&&s.n?Math.round(s.hit/s.n*100)+'%':'—'}</td><td>${s&&s.errs.length?Math.round(avg(s.errs))+'¢':'—'}</td></tr>`}).join('');
-  main.innerHTML=`<h1>⏱ Сессия</h1>
-  <p class="desc">Статистика текущего занятия. Ничего не сохраняется — после перезагрузки страницы всё начнётся заново. Таймер считает только активное время: если 45 с нет ни звука, ни действий — он стоит.</p>
-  <div class="tiles" style="max-width:640px;margin-bottom:14px">
-    <div class="tile"><span>Позанимался</span><b>${fmtT(P.total)}</b></div>
-    <div class="tile"><span>Цель</span><b>${S.goal} мин ${P.total>=S.goal*60?'✓':''}</b></div>
-    <div class="tile"><span>Попыток</span><b>${Object.values(P.stats).reduce((a,s)=>a+s.n,0)}</b></div>
+/* ========================= page: stats ========================= */
+const PERIODS=[['session','Эта сессия'],[7,'7 дней'],[30,'30 дней'],[90,'90 дней'],['all','Всё время']];
+let ST_PERIOD=30;
+function dayKeys(n){const out=[];const d=new Date();for(let i=n-1;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-i);out.push(dayKey(x))}return out}
+function streak(){
+  let n=0;const d=new Date();
+  const active=k=>{const x=H.days[k];return x&&(x.t>=60||Object.values(x.ex).some(e=>e.n>0))};
+  if(!active(dayKey(d)))d.setDate(d.getDate()-1); // сегодня ещё не занимался — считаем до вчера
+  while(active(dayKey(d))){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+// агрегаты по упражнениям за набор дней
+function aggDays(keys){
+  const by={};let t=0;
+  for(const k of keys){const x=H.days[k];if(!x)continue;t+=x.t;
+    for(const [id,s] of Object.entries(x.by))(by[id]??={t:0,n:0,hit:0,es:0,en:0}).t+=s;
+    for(const [id,e] of Object.entries(x.ex)){const a=by[id]??={t:0,n:0,hit:0,es:0,en:0};a.n+=e.n;a.hit+=e.hit;a.es+=e.es;a.en+=e.en}}
+  return {t,by};
+}
+const pctTxt=(h,n)=>n?Math.round(h/n*100)+'%':'—';
+// SVG-график: столбцы (время) или точки с линией (доля правильных); одна серия, подсказка при наведении
+function chartSvg(keys,vals,{kind,yMax,fmt,ref,refLabel,W=760}){
+  W=Math.max(320,W);const Hh=220,L=44,R=12,T=14,B=26,pw=W-L-R,ph=Hh-T-B,n=keys.length,slot=pw/n;
+  const X=i=>L+slot*(i+0.5),Y=v=>T+ph-(v/yMax)*ph;
+  const dl=k=>k.slice(8)+'.'+k.slice(5,7);
+  let g='';
+  for(const v of [0,yMax/2,yMax])g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a313b" stroke-width="1"/><text x="${L-6}" y="${Y(v)+4}" fill="#8b95a3" font-size="11" text-anchor="end">${fmt(v,true)}</text>`;
+  const step=Math.ceil(n/10);
+  keys.forEach((k,i)=>{if((n-1-i)%step===0)g+=`<text x="${X(i)}" y="${Hh-8}" fill="#8b95a3" font-size="11" text-anchor="middle">${dl(k)}</text>`});
+  if(kind==='bar'){
+    const bw=Math.max(2,Math.min(24,slot-2)),r=Math.min(4,bw/2);
+    vals.forEach((v,i)=>{if(!v)return;const x=X(i)-bw/2,y=Y(v),h=T+ph-y;if(h<0.5)return;const rr=Math.min(r,h);
+      g+=`<path d="M${x},${T+ph}V${y+rr}Q${x},${y} ${x+rr},${y}H${x+bw-rr}Q${x+bw},${y} ${x+bw},${y+rr}V${T+ph}Z" fill="#4fd1c5"/>`});
+  }else{
+    let d='';vals.forEach((v,i)=>{if(v==null){d+=' ';return}d+=(i>0&&vals[i-1]!=null?'L':'M')+X(i)+','+Y(v)});
+    g+=`<path d="${d}" fill="none" stroke="#4fd1c5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    vals.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="#4fd1c5" stroke="#161a20" stroke-width="2"/>`});
+  }
+  if(ref!=null&&ref<=yMax)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="#8b95a3" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-R}" y="${Y(ref)-5}" fill="#8b95a3" font-size="11" text-anchor="end">${refLabel}</text>`;
+  keys.forEach((k,i)=>{g+=`<rect class="hit" data-i="${i}" x="${L+slot*i}" y="${T}" width="${slot}" height="${ph}" fill="transparent"/>`});
+  return `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="display:block">${g}</svg>`;
+}
+function wireTips(box,tipFn){
+  const tip=box.querySelector('.ctip');
+  box.querySelectorAll('rect.hit').forEach(r=>{
+    r.addEventListener('mouseenter',()=>{tip.innerHTML=tipFn(Number(r.dataset.i));tip.style.display='block';r.setAttribute('fill','rgba(255,255,255,.04)')});
+    r.addEventListener('mousemove',e=>{const b=box.getBoundingClientRect();tip.style.left=Math.min(e.clientX-b.left+12,b.width-170)+'px';tip.style.top=(e.clientY-b.top+12)+'px'});
+    r.addEventListener('mouseleave',()=>{tip.style.display='none';r.setAttribute('fill','transparent')});
+  });
+}
+function renderStats(main){
+  const sess=ST_PERIOD==='session';
+  let keys=[];
+  if(ST_PERIOD==='all'){const ks=Object.keys(H.days).sort();const n=ks.length?Math.max(7,Math.round((pDay(today())-pDay(ks[0]))/864e5)+1):7;keys=dayKeys(n)}
+  else if(!sess)keys=dayKeys(ST_PERIOD);
+  const since=sess?P.t0:keys.length?pDay(keys[0]).getTime():0;
+  // агрегаты по упражнениям за период
+  let by={},tTotal;
+  if(sess){tTotal=P.total;for(const p of PAGES){const s=P.stats[p.id];if(!P.by[p.id]&&!s)continue;by[p.id]={t:P.by[p.id]||0,n:s?s.n:0,hit:s?s.hit:0,es:s?s.errs.reduce((a,b)=>a+b,0):0,en:s?s.errs.length:0}}}
+  else{const a=aggDays(keys);by=a.by;tTotal=a.t}
+  // тренд: сравнение с предыдущим таким же периодом
+  let prev=null;if(typeof ST_PERIOD==='number'){const pk=dayKeys(ST_PERIOD*2).slice(0,ST_PERIOD);prev=aggDays(pk).by}
+  const tot=Object.values(by).reduce((a,s)=>({n:a.n+s.n,hit:a.hit+s.hit}),{n:0,hit:0});
+  const td=H.days[today()]||{t:0},allDays=Object.values(H.days).filter(x=>x.t>=60).length,allT=Object.values(H.days).reduce((a,x)=>a+x.t,0);
+  const rows=PAGES.filter(p=>by[p.id]).map(p=>{const s=by[p.id];let tr='';
+    if(prev&&prev[p.id]&&prev[p.id].n>=5&&s.n>=5){const d=Math.round((s.hit/s.n-prev[p.id].hit/prev[p.id].n)*100);tr=d>0?`<span class="ok">↑ +${d}</span>`:d<0?`<span class="bad">↓ ${d}</span>`:'<span class="mut">= 0</span>'}
+    return `<tr><td>${p.icon} ${p.title}</td><td>${fmtT(s.t)}</td><td>${s.n}</td><td>${pctTxt(s.hit,s.n)}</td><td>${s.en?Math.round(s.es/s.en)+'¢':'—'}</td><td>${tr||'<span class="mut">—</span>'}</td></tr>`}).join('');
+  // слабые места
+  const att=H.att.filter(a=>a.ts>=since);
+  const group=(f,lab)=>{const m={};for(const a of att){const k=f(a);if(k==null)continue;const g=m[k]??={k,lab:lab(a),n:0,hit:0,es:0,en:0};g.n++;g.hit+=a.hit;if(a.err!=null){g.es+=Math.abs(a.err);g.en++}}
+    return Object.values(m).filter(g=>g.n>=3&&g.hit<g.n).sort((a,b)=>a.hit/a.n-b.hit/b.n||b.n-a.n).slice(0,6)};
+  const wNotes=group(a=>a.note,a=>nfull(a.note)),wKeys=group(a=>a.key,a=>esc(a.key));
+  const wList=ws=>ws.length?ws.map(g=>`<div>${g.lab} — <b>${g.hit}/${g.n}</b> <span class="mut">(${Math.round(g.hit/g.n*100)}%${g.en?`, ср. ошибка ${Math.round(g.es/g.en)}¢`:''})</span></div>`).join(''):'<div class="mut">Пока мало данных (нужно ≥ 3 попыток на одну ноту/задание с ошибками).</div>';
+  const recent=att.slice(-15).reverse().map(a=>{const p=PAGES.find(x=>x.id===a.ex);return `<div><span class="${a.hit?'ok':'bad'}">${a.hit?'✓':'✗'}</span> <span class="mut">${new Date(a.ts).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span> ${p?p.icon:''} ${esc(a.text||'')}</div>`}).join('');
+  main.innerHTML=`<h1>📊 Статистика</h1>
+  <p class="desc">История занятий хранится только в этом браузере (localStorage) — без сервера. Таймер считает лишь активное время: если 45 с нет ни звука, ни действий, он стоит.</p>
+  <div class="tiles" style="margin-bottom:14px">
+    <div class="tile"><span>Сегодня</span><b>${fmtT(td.t)}</b></div>
+    <div class="tile"><span>Эта сессия</span><b>${fmtT(P.total)}</b></div>
+    <div class="tile"><span>Дней подряд</span><b>${streak()}</b></div>
+    <div class="tile"><span>Дней с занятиями</span><b>${allDays}</b></div>
+    <div class="tile"><span>Всего времени</span><b>${fmtT(allT)}</b></div>
   </div>
-  ${rows?`<table style="max-width:800px"><tr><th>Упражнение</th><th>Время</th><th>Попыток</th><th>Успешно</th><th>Ср. ошибка</th></tr>${rows}</table>`:'<p class="mut">Пока пусто — начни любое упражнение.</p>'}
-  <div class="actions" style="margin-top:14px"><button id="reset">Сбросить сессию</button></div>`;
-  $('#reset').onclick=()=>{if(!confirm('Сбросить таймер и статистику?'))return;Object.assign(P,{total:0,by:{},stats:{},hist:{},goalHit:false,started:false});renderTimer();go('session')};
+  <div class="controls"><label class="fld"><span>Период</span><select id="stPer">${PERIODS.map(([v,l])=>`<option value="${v}" ${String(v)===String(ST_PERIOD)?'selected':''}>${l}</option>`).join('')}</select></label>
+    <div class="mut" style="align-self:center">За период: ${fmtT(tTotal)} · попыток ${tot.n} · правильно ${pctTxt(tot.hit,tot.n)}</div></div>
+  ${sess?'':`<div class="box" style="margin-bottom:14px"><h3>Время занятий по дням, мин</h3><div id="cTime" style="position:relative"></div></div>
+    <div class="box" style="margin-bottom:14px"><h3>Доля правильных ответов по дням, %</h3><div id="cAcc" style="position:relative"></div></div>`}
+  <div class="box" style="margin-bottom:14px"><h3>По упражнениям</h3>
+    ${rows?`<table><tr><th>Упражнение</th><th>Время</th><th>Попыток</th><th>Правильно</th><th>Ср. ошибка</th><th>Тренд, п.п.</th></tr>${rows}</table>`:'<p class="mut">За этот период занятий нет.</p>'}
+    ${prev?`<p class="mut" style="margin:6px 0 0">Тренд — изменение доли правильных относительно предыдущих ${ST_PERIOD} дней (если в обоих периодах ≥ 5 попыток).</p>`:''}
+  </div>
+  <div class="grid2">
+    <div class="box"><h3>Слабые ноты</h3>${wList(wNotes)}</div>
+    <div class="box"><h3>Слабые интервалы и задания</h3>${wList(wKeys)}</div>
+  </div>
+  <div class="box" style="margin-bottom:14px"><h3>Последние попытки</h3>${recent||'<div class="mut">Пока пусто — начни любое упражнение.</div>'}</div>
+  ${sess?'':'<details class="box" style="margin-bottom:14px"><summary>Таблица по дням</summary><div id="dayTable" style="margin-top:8px"></div></details>'}
+  <div class="actions"><button id="exp">⬇ Экспорт в файл</button><button id="imp">⬆ Импорт из файла</button><input type="file" id="impF" accept=".json,application/json" style="display:none"><button id="reset">Сбросить сессию</button><button id="wipe">🗑 Очистить всю историю</button></div>`;
+  $('#stPer').onchange=e=>{const v=e.target.value;ST_PERIOD=/^\d+$/.test(v)?Number(v):v;go('stats')};
+  if(!sess){
+    const mins=keys.map(k=>H.days[k]?H.days[k].t/60:0);
+    const acc=keys.map(k=>{const x=H.days[k];if(!x)return null;let n=0,h=0;for(const e of Object.values(x.ex)){n+=e.n;h+=e.hit}return n?h/n*100:null});
+    const nice=v=>{const c=[5,10,15,20,30,45,60,90,120,180,240];return c.find(x=>x>=v)||Math.ceil(v/60)*60};
+    const yT=nice(Math.max(...mins,S.goal,1));
+    const tipBox=id=>{const b=$('#'+id);return b};
+    $('#cTime').innerHTML=chartSvg(keys,mins,{W:$('#cTime').clientWidth,kind:'bar',yMax:yT,fmt:v=>Math.round(v),ref:S.goal,refLabel:`цель ${S.goal} мин`})+'<div class="ctip"></div>';
+    $('#cAcc').innerHTML=chartSvg(keys,acc,{W:$('#cAcc').clientWidth,kind:'line',yMax:100,fmt:v=>Math.round(v)+'%'})+'<div class="ctip"></div>';
+    const dname=k=>pDay(k).toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'});
+    wireTips(tipBox('cTime'),i=>`<b>${dname(keys[i])}</b><br>${mins[i]?fmtT(H.days[keys[i]].t):'нет занятий'}`);
+    wireTips(tipBox('cAcc'),i=>{const x=H.days[keys[i]];if(acc[i]==null)return `<b>${dname(keys[i])}</b><br>нет попыток`;let n=0,h=0;for(const e of Object.values(x.ex)){n+=e.n;h+=e.hit}return `<b>${dname(keys[i])}</b><br>${Math.round(acc[i])}% правильно (${h} из ${n})`});
+    const dr=keys.filter(k=>H.days[k]).reverse().map(k=>{const x=H.days[k];let n=0,h=0;for(const e of Object.values(x.ex)){n+=e.n;h+=e.hit}return `<tr><td>${dname(k)}</td><td>${fmtT(x.t)}</td><td>${n}</td><td>${pctTxt(h,n)}</td></tr>`}).join('');
+    $('#dayTable').innerHTML=dr?`<table><tr><th>День</th><th>Время</th><th>Попыток</th><th>Правильно</th></tr>${dr}</table>`:'<span class="mut">Нет данных</span>';
+  }
+  $('#exp').onclick=()=>{hSave();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(H,null,1)],{type:'application/json'}));a.download=`vocal-trainer-stats-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+  $('#imp').onclick=()=>$('#impF').click();
+  $('#impF').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+    try{const x=JSON.parse(await f.text());if(!x||typeof x.days!=='object'||!Array.isArray(x.att))throw new Error('не похоже на файл статистики');
+      if(!confirm('Заменить текущую историю данными из файла?'))return;H=x;hSave();go('stats')}catch(err){alert('Не удалось импортировать: '+err.message)}};
+  $('#reset').onclick=()=>{if(!confirm('Сбросить таймер и статистику текущей сессии? (история по дням останется)'))return;Object.assign(P,{total:0,by:{},stats:{},hist:{},goalHit:false,started:false,t0:Date.now()});renderTimer();go('stats')};
+  $('#wipe').onclick=()=>{if(!confirm('Удалить ВСЮ историю занятий из этого браузера? Это нельзя отменить (сделай экспорт, если нужна копия).'))return;H={v:1,days:{},att:[]};hSave();go('stats')};
 }
 
 /* ========================= navigation ========================= */
@@ -1081,7 +1207,7 @@ const PAGES=[
   {id:'along',icon:'🎶',title:'Пой с мелодией',render:m=>renderMelody(m,'along')},
   {id:'chord',icon:'🧩',title:'Дострой аккорд',render:renderChord},
   {id:'range',icon:'📏',title:'Диапазон и тональность',render:renderRange},
-  {id:'session',icon:'⏱',title:'Сессия',render:renderSession}];
+  {id:'stats',icon:'📊',title:'Статистика',render:renderStats}];
 let PAGE='setup';
 function go(id){
   cancelRun();PAGE=id;
