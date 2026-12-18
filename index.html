@@ -247,6 +247,18 @@ function click(at,accent=false){
   o.connect(g).connect(A.master);o.start(at);o.stop(at+0.08);
 }
 function stopAll(){[...A.voices].forEach(v=>v.stop())}
+// Короткий сигнал результата: «дзинь» вверх — правильно, «бу-бу» вниз — мимо.
+// Высокий регистр / другой тембр, чтобы не путать с эталонной нотой.
+function cue(ok){
+  const ctx=ac(),t=ctx.currentTime+0.03;
+  const seq=ok?[[1046.5,0],[1318.5,0.09],[1568,0.18]]:[[392,0],[293.7,0.17]];
+  seq.forEach(([f,dt],i)=>{
+    const o=ctx.createOscillator(),g=ctx.createGain(),st=t+dt,d=ok?(i===2?0.35:0.2):0.3,pk=ok?0.16:0.2;
+    o.type=ok?'sine':'triangle';o.frequency.value=f;g.gain.value=0;
+    g.gain.setValueAtTime(0.0001,st);g.gain.exponentialRampToValueAtTime(pk,st+0.01);g.gain.exponentialRampToValueAtTime(0.0001,st+d);
+    o.connect(g).connect(A.master);o.start(st);o.stop(st+d+0.05);
+  });
+}
 
 /* ========================= mic + pitch detection (YIN) ========================= */
 const M={on:false,log:[],raw:[],cur:null,level:0};
@@ -519,11 +531,11 @@ async function calibrateHome(){
 }
 
 /* ========================= page: match ========================= */
-const OM={ref:1.5,ans:3,show:true,auto:false};
+const OM={ref:1.5,ans:3,show:true,auto:false,beep:true};
 function renderMatch(main){
   shell(main,{title:'🎯 Попадание в ноту',
     desc:'Тренажёр играет ноту — сразу повтори её голосом. Первые ~0.3 с атаки не учитываются, оценивается средняя высота. Space — новая нота, Esc — стоп.',
-    controls:fld('Звучит',sel('ref',[[1,'1 с'],[1.5,'1.5 с'],[2.5,'2.5 с']],OM.ref,true))+fld('Время на ответ',sel('ans',[[2,'2 с'],[3,'3 с'],[4,'4 с'],[6,'6 с']],OM.ans,true))+chk('show','Показывать название ноты',OM.show)+chk('auto','Автоматически следующая',OM.auto),
+    controls:fld('Звучит',sel('ref',[[1,'1 с'],[1.5,'1.5 с'],[2.5,'2.5 с']],OM.ref,true))+fld('Время на ответ',sel('ans',[[2,'2 с'],[3,'3 с'],[4,'4 с'],[6,'6 с']],OM.ans,true))+chk('show','Показывать название ноты',OM.show)+chk('auto','Автоматически следующая',OM.auto)+chk('beep','Звуковой сигнал результата',OM.beep),
     actions:'<button class="pri" data-primary id="go">🎤 Новая нота</button><button id="again">↺ Эту же ещё раз</button><button id="hear">▶ Сыграть ноту</button><button id="stop">■ Стоп</button>'});
   bind(OM);
   let last=null;
@@ -543,6 +555,7 @@ function renderMatch(main){
     Object.assign(sing,{hidden:false,res:v.hit?'ok':'bad',label:nn(target)});
     setStatus('');
     showResult(resBox(v,`<div class="mut" style="margin-top:4px">Цель: ${nfull(target)}${r.none?'':` · плавание ±${Math.round(r.sd)}¢ · в зоне ${Math.round(r.within*100)}% времени`}</div>`));
+    if(OM.beep)cue(v.hit);
     logAttempt('match',{hit:v.hit,err:r.none?null:r.med,text:`${nn(target)}: ${v.short}`});
     if(OM.auto){await sleep(1.8,tok);run(false)}
   });
