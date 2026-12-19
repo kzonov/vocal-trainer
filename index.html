@@ -316,7 +316,10 @@ async function micOn(){
     audioSession('play-and-record');
     M.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:S.echo,noiseSuppression:false,autoGainControl:false}});
   }catch(e){
-    setStatus('Нет доступа к микрофону: '+e.message+'. Открой страницу через http://localhost или разреши доступ в браузере.','bad');
+    if(!navigator.mediaDevices||!window.isSecureContext){
+      if(location.protocol==='http:'&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){location.replace('https://'+location.host+location.pathname);return false}
+      setStatus('Микрофон доступен только по https:// (или на localhost). Открой страницу по защищённому адресу.','bad');
+    }else setStatus('Нет доступа к микрофону: '+e.message+'. Разреши доступ к микрофону в настройках браузера для этого сайта.','bad');
     return false;
   }
   M.src=ctx.createMediaStreamSource(M.stream);
